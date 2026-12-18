@@ -1,0 +1,455 @@
+{
+  "generatedAt": "2026-11-03T11:33:48.327Z",
+  "counts": {
+    "exams": 17,
+    "initial": 17,
+    "imported": 2,
+    "parameters": 65,
+    "sections": 20,
+    "categories": [
+      "Hématologie",
+      "Parasitologie",
+      "Microbiologie",
+      "Sérologie",
+      "Biochimie",
+      "Hormonologie"
+    ]
+  },
+  "duplicateExamIds": [],
+  "duplicateCodes": [],
+  "duplicateParamIds": [],
+  "paramIssues": [
+    {
+      "exam": "EXM-NFS",
+      "param": "NFS_RDW",
+      "issues": [
+        "aucune référence"
+      ]
+    },
+    {
+      "exam": "EXM-NFS",
+      "param": "NFS_PDW",
+      "issues": [
+        "aucune référence"
+      ]
+    },
+    {
+      "exam": "EXM-NFS",
+      "param": "NFS_NEUT_PCT",
+      "issues": [
+        "aucune référence"
+      ]
+    },
+    {
+      "exam": "EXM-NFS",
+      "param": "NFS_NEUT_ABS",
+      "issues": [
+        "aucune référence"
+      ]
+    },
+    {
+      "exam": "EXM-NFS",
+      "param": "NFS_LYM_ABS",
+      "issues": [
+        "aucune référence"
+      ]
+    },
+    {
+      "exam": "EXM-NFS",
+      "param": "NFS_MONO_PCT",
+      "issues": [
+        "aucune référence"
+      ]
+    },
+    {
+      "exam": "EXM-NFS",
+      "param": "NFS_MONO_ABS",
+      "issues": [
+        "aucune référence"
+      ]
+    },
+    {
+      "exam": "EXM-NFS",
+      "param": "NFS_EOS_PCT",
+      "issues": [
+        "aucune référence"
+      ]
+    },
+    {
+      "exam": "EXM-NFS",
+      "param": "NFS_EOS_ABS",
+      "issues": [
+        "aucune référence"
+      ]
+    },
+    {
+      "exam": "EXM-NFS",
+      "param": "NFS_BASO_PCT",
+      "issues": [
+        "aucune référence"
+      ]
+    },
+    {
+      "exam": "EXM-NFS",
+      "param": "NFS_BASO_ABS",
+      "issues": [
+        "aucune référence"
+      ]
+    },
+    {
+      "exam": "EXM-GOUTTE-EPAISSE",
+      "param": "GE_OBS",
+      "issues": [
+        "aucune référence"
+      ]
+    },
+    {
+      "exam": "EXM-ELECTRO-HB",
+      "param": "ELEC_CONCLUSION",
+      "issues": [
+        "aucune référence"
+      ]
+    },
+    {
+      "exam": "EXM-URINES-BANDELETTE",
+      "param": "BU_PH",
+      "issues": [
+        "unité manquante"
+      ]
+    }
+  ],
+  "exams": [
+    {
+      "id": "EXM-NFS",
+      "code": "NFS",
+      "name": "Numération Formule Sanguine Complète (NFS / Hémogramme)",
+      "category": "Hématologie",
+      "price": 3500,
+      "active": true,
+      "sections": 2,
+      "emptySections": 0,
+      "parameters": 23,
+      "numeric": 23,
+      "select": 0,
+      "text": 0,
+      "textarea": 0,
+      "withAgeRefs": 11,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    },
+    {
+      "id": "EXM-GOUTTE-EPAISSE",
+      "code": "GE",
+      "name": "Goutte Épaisse & Recherche Paludisme (GE / Frottis Mince)",
+      "category": "Parasitologie",
+      "price": 2000,
+      "active": true,
+      "sections": 1,
+      "emptySections": 0,
+      "parameters": 5,
+      "numeric": 1,
+      "select": 3,
+      "text": 0,
+      "textarea": 1,
+      "withAgeRefs": 0,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    },
+    {
+      "id": "EXM-ELECTRO-HB",
+      "code": "ELEC-HB",
+      "name": "Électrophorèse de l’Hémoglobine (Dépistage Hémoglobinopathies)",
+      "category": "Hématologie",
+      "price": 6000,
+      "active": true,
+      "sections": 1,
+      "emptySections": 0,
+      "parameters": 7,
+      "numeric": 5,
+      "select": 1,
+      "text": 0,
+      "textarea": 1,
+      "withAgeRefs": 5,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    },
+    {
+      "id": "EXM-URINES-BANDELETTE",
+      "code": "BU",
+      "name": "Bandelette Urinaire Multitest & Examen des Urines",
+      "category": "Microbiologie",
+      "price": 1500,
+      "active": true,
+      "sections": 1,
+      "emptySections": 0,
+      "parameters": 6,
+      "numeric": 1,
+      "select": 5,
+      "text": 0,
+      "textarea": 0,
+      "withAgeRefs": 0,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    },
+    {
+      "id": "EXM-INFLAM-CRP",
+      "code": "CRP",
+      "name": "Protéine C-Réactive (CRP Ultrasensible)",
+      "category": "Sérologie",
+      "price": 2500,
+      "active": true,
+      "sections": 1,
+      "emptySections": 0,
+      "parameters": 1,
+      "numeric": 1,
+      "select": 0,
+      "text": 0,
+      "textarea": 0,
+      "withAgeRefs": 0,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    },
+    {
+      "id": "EXM-BIO-GLYCEMIE",
+      "code": "GLYC",
+      "name": "Glycémie à jeun",
+      "category": "Biochimie",
+      "price": 1500,
+      "active": true,
+      "sections": 1,
+      "emptySections": 0,
+      "parameters": 1,
+      "numeric": 1,
+      "select": 0,
+      "text": 0,
+      "textarea": 0,
+      "withAgeRefs": 1,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    },
+    {
+      "id": "EXM-BIO-UREE",
+      "code": "UREE",
+      "name": "Urée sanguine",
+      "category": "Biochimie",
+      "price": 1500,
+      "active": true,
+      "sections": 1,
+      "emptySections": 0,
+      "parameters": 1,
+      "numeric": 1,
+      "select": 0,
+      "text": 0,
+      "textarea": 0,
+      "withAgeRefs": 1,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    },
+    {
+      "id": "EXM-BIO-CREATININE",
+      "code": "CREAT",
+      "name": "Créatinine sanguine",
+      "category": "Biochimie",
+      "price": 1500,
+      "active": true,
+      "sections": 1,
+      "emptySections": 0,
+      "parameters": 1,
+      "numeric": 1,
+      "select": 0,
+      "text": 0,
+      "textarea": 0,
+      "withAgeRefs": 1,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    },
+    {
+      "id": "EXM-SERO-TOXOPLASMOSE",
+      "code": "TOXO",
+      "name": "Toxoplasmose (IgG + IgM)",
+      "category": "Sérologie",
+      "price": 8000,
+      "active": true,
+      "sections": 1,
+      "emptySections": 0,
+      "parameters": 2,
+      "numeric": 2,
+      "select": 0,
+      "text": 0,
+      "textarea": 0,
+      "withAgeRefs": 0,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    },
+    {
+      "id": "EXM-SERO-RUBEOLE",
+      "code": "RUB",
+      "name": "Rubéole (IgG + IgM)",
+      "category": "Sérologie",
+      "price": 8000,
+      "active": true,
+      "sections": 1,
+      "emptySections": 0,
+      "parameters": 2,
+      "numeric": 2,
+      "select": 0,
+      "text": 0,
+      "textarea": 0,
+      "withAgeRefs": 0,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    },
+    {
+      "id": "EXM-SERO-AGHBS",
+      "code": "AGHBS",
+      "name": "Hépatite B — Antigène HBs",
+      "category": "Sérologie",
+      "price": 3500,
+      "active": true,
+      "sections": 1,
+      "emptySections": 0,
+      "parameters": 1,
+      "numeric": 0,
+      "select": 1,
+      "text": 0,
+      "textarea": 0,
+      "withAgeRefs": 0,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    },
+    {
+      "id": "EXM-SERO-AGHBC",
+      "code": "AGHBC",
+      "name": "Hépatite B — Anticorps anti-HBc",
+      "category": "Sérologie",
+      "price": 3500,
+      "active": true,
+      "sections": 1,
+      "emptySections": 0,
+      "parameters": 1,
+      "numeric": 0,
+      "select": 1,
+      "text": 0,
+      "textarea": 0,
+      "withAgeRefs": 0,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    },
+    {
+      "id": "EXM-SERO-HCV",
+      "code": "HCV",
+      "name": "Hépatite C — Anti-HCV",
+      "category": "Sérologie",
+      "price": 4500,
+      "active": true,
+      "sections": 1,
+      "emptySections": 0,
+      "parameters": 1,
+      "numeric": 0,
+      "select": 1,
+      "text": 0,
+      "textarea": 0,
+      "withAgeRefs": 0,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    },
+    {
+      "id": "EXM-SERO-WIDAL",
+      "code": "WIDAL",
+      "name": "Sérologie Widal & Felix",
+      "category": "Sérologie",
+      "price": 5000,
+      "active": true,
+      "sections": 2,
+      "emptySections": 0,
+      "parameters": 9,
+      "numeric": 0,
+      "select": 9,
+      "text": 0,
+      "textarea": 0,
+      "withAgeRefs": 0,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    },
+    {
+      "id": "EXM-HEMATO-GS-RH",
+      "code": "GSRH",
+      "name": "Groupe Sanguin ABO & Rhésus D",
+      "category": "Hématologie",
+      "price": 3000,
+      "active": true,
+      "sections": 2,
+      "emptySections": 0,
+      "parameters": 2,
+      "numeric": 0,
+      "select": 2,
+      "text": 0,
+      "textarea": 0,
+      "withAgeRefs": 0,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    },
+    {
+      "id": "EXM-HORM-TSH",
+      "code": "TSH",
+      "name": "Thyréostimuline (TSH)",
+      "category": "Hormonologie",
+      "price": 8000,
+      "active": true,
+      "sections": 1,
+      "emptySections": 0,
+      "parameters": 1,
+      "numeric": 1,
+      "select": 0,
+      "text": 0,
+      "textarea": 0,
+      "withAgeRefs": 1,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    },
+    {
+      "id": "EXM-HORM-VITD",
+      "code": "VITD",
+      "name": "Vitamine D (25-OH)",
+      "category": "Hormonologie",
+      "price": 15000,
+      "active": true,
+      "sections": 1,
+      "emptySections": 0,
+      "parameters": 1,
+      "numeric": 1,
+      "select": 0,
+      "text": 0,
+      "textarea": 0,
+      "withAgeRefs": 1,
+      "withSexRefs": 0,
+      "pregnancyRefs": 0
+    }
+  ],
+  "packs": {
+    "referencedIds": [
+      "EXM-NFS",
+      "EXM-HEMATO-GS-RH",
+      "EXM-ELECTRO-HB",
+      "EXM-GOUTTE-EPAISSE",
+      "EXM-BIO-GLYCEMIE",
+      "EXM-URINES-BANDELETTE",
+      "EXM-SERO-TOXOPLASMOSE",
+      "EXM-SERO-RUBEOLE",
+      "EXM-SERO-AGHBS",
+      "EXM-SERO-AGHBC",
+      "EXM-SERO-HCV",
+      "EXM-BIO-UREE",
+      "EXM-BIO-CREATININE"
+    ],
+    "missingIds": []
+  },
+  "categoriesBreakdown": {
+    "Hématologie": 3,
+    "Parasitologie": 1,
+    "Microbiologie": 1,
+    "Sérologie": 7,
+    "Biochimie": 3,
+    "Hormonologie": 2
+  }
+}

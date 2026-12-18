@@ -1,8 +1,9 @@
 import React from 'react';
-import { MessageSquare } from 'lucide-react';
 import { ExamDefinition, Patient } from '../../types';
-import { evaluateParameterValue, getEffectiveReference, interpretElectroHb, interpretWidal } from '../../utils/interpretation';
+import { evaluateParameterValue, getEffectiveReference, interpretElectroHb } from '../../utils/interpretation';
+import { getAutomatesForExam } from '../../data/automates';
 import { ElectrophoresisCurve } from './ElectrophoresisCurve';
+import { ExamCommentField } from '../forms/ExamCommentField';
 
 interface ResultGridProps {
   exam: ExamDefinition;
@@ -32,6 +33,17 @@ export const ResultGrid: React.FC<ResultGridProps> = ({
   onAutomateChange,
 }) => {
   const Icon = theme.icon;
+  const automates = getAutomatesForExam(exam);
+  const visibleSections = exam.sections
+    .map((section) => ({
+      ...section,
+      parameters: section.parameters.filter(
+        (param) =>
+          !param.legacy ||
+          (resultsData[param.id] !== undefined && resultsData[param.id] !== '')
+      ),
+    }))
+    .filter((section) => section.parameters.length > 0);
 
   const handleResultChange = (paramId: string, val: any) => {
     if (onResultChange && !readOnly) {
@@ -67,10 +79,11 @@ export const ResultGrid: React.FC<ResultGridProps> = ({
               className="h-5 bg-white/10 border border-white/20 rounded-sm px-1 outline-none text-white cursor-pointer"
             >
               <option value="" className="text-slate-900">Automate (Optionnel)</option>
-              <option value="Sysmex XN-L 550" className="text-slate-900">Sysmex XN-L 550</option>
-              <option value="Selectra ProM" className="text-slate-900">Selectra ProM</option>
-              <option value="Interlab G26" className="text-slate-900">Interlab G26</option>
-              <option value="Microscopie" className="text-slate-900">Microscopie</option>
+              {automates.map((name) => (
+                <option key={name} value={name} className="text-slate-900">
+                  {name}
+                </option>
+              ))}
             </select>
           ) : automate ? (
             <span className="bg-white/20 px-1.5 rounded-sm">{automate}</span>
@@ -105,7 +118,7 @@ export const ResultGrid: React.FC<ResultGridProps> = ({
               </tr>
             </thead>
             <tbody>
-              {exam.sections.map((section, sIdx) => (
+              {visibleSections.map((section, sIdx) => (
                 <React.Fragment key={sIdx}>
                   {section.title && (
                     <tr className="bg-black/5 border-b border-slate-300/50">
@@ -122,9 +135,10 @@ export const ResultGrid: React.FC<ResultGridProps> = ({
                     const ref = getEffectiveReference(param, activePatient, exam.id, resultsData);
                     const evalRes = evaluateParameterValue(val, param, activePatient, exam.id, resultsData);
 
-                    const hasValue = val !== '';
+                    const hasValue = val !== '' && val !== undefined && val !== null;
+                    // On base isOutOfRange sur le status (enum stable) et non sur le label (texte affiché)
                     const isOutOfRange =
-                      hasValue && evalRes.label !== 'NORMAL' && evalRes.label !== '';
+                      hasValue && evalRes.status !== 'NORMAL' && evalRes.status !== 'UNDEFINED';
 
                     const inputClass = `w-full h-[22px] border rounded-sm px-2 text-[12px] font-mono font-semibold outline-none focus:border-[var(--exam-color)] focus:ring-1 focus:ring-[var(--exam-color)] text-center ${
                       readOnly
@@ -191,25 +205,27 @@ export const ResultGrid: React.FC<ResultGridProps> = ({
                             : ref?.expected || ref?.text || '—'}
                         </td>
                         <td className="px-2 py-0 text-center align-middle">
-                          {hasValue && evalRes.label && (
+                          {hasValue && evalRes.status !== 'UNDEFINED' && evalRes.label && (
                             <span
                               className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded-sm text-[10px] font-bold ${
-                                (param.id.startsWith('WIDAL_') || param.id.startsWith('FELIX_'))
-                                  ? evalRes.color
-                                  : evalRes.label === 'NORMAL'
+                                // Comparaison sur le status enum (stable, indépendant du label affiché)
+                                evalRes.status === 'NORMAL'
                                   ? 'bg-[#D1FAE5] text-[#065F46]'
-                                  : evalRes.label.includes('ÉLEVÉ') ||
-                                    evalRes.label.includes('POSITIF')
+                                  : evalRes.status === 'HIGH' || evalRes.status === 'CRITICAL'
                                   ? 'bg-[#FEE2E2] text-[#991B1B]'
-                                  : 'bg-[#FEF3C7] text-[#92400E]'
+                                  : evalRes.status === 'LOW'
+                                  ? 'bg-[#FEF3C7] text-[#92400E]'
+                                  : 'bg-slate-100 text-slate-500'
                               }`}
                             >
-                              {evalRes.label === 'NORMAL'
-                                ? 'NORMAL'
-                                : evalRes.label.includes('ÉLEVÉ')
-                                ? '▲ ÉLEVÉ'
-                                : evalRes.label.includes('BAS')
-                                ? '▼ BAS'
+                              {evalRes.status === 'NORMAL'
+                                ? 'Normal'
+                                : evalRes.status === 'HIGH'
+                                ? '▲ Élevé'
+                                : evalRes.status === 'CRITICAL'
+                                ? '▲▲ Critique'
+                                : evalRes.status === 'LOW'
+                                ? '▼ Bas'
                                 : evalRes.label}
                             </span>
                           )}
@@ -241,7 +257,7 @@ export const ResultGrid: React.FC<ResultGridProps> = ({
                     'bg-emerald-50 border-emerald-500 text-emerald-900'
                   }`}>
                     <div className="font-bold uppercase mb-1">
-                      🔬 Interprétation électrophorèse
+                      Interprétation électrophorèse
                     </div>
                     <div className="font-bold text-[12px] mb-1">
                       {interp.nomClinique}
@@ -251,7 +267,7 @@ export const ResultGrid: React.FC<ResultGridProps> = ({
                     </div>
                     {interp.conseil && (
                       <div className="text-[10px] whitespace-pre-line mb-1 opacity-90">
-                        💡 {interp.conseil}
+                        {interp.conseil}
                       </div>
                     )}
                     {interp.conseilFamilial && (
@@ -274,61 +290,13 @@ export const ResultGrid: React.FC<ResultGridProps> = ({
           );
         })()}
 
-        {exam.id.includes('WIDAL') && (() => {
-          const interp = interpretWidal(resultsData);
-          if (!interp || interp.level === 'NORMAL') return null;
-          
-          return (
-            <div style={{ padding: '8px 12px', borderTop: '1px solid #E5E7EB', backgroundColor: '#FAFAFA' }}>
-              <div className="mt-1">
-                <div className={`p-2 border-l-4 rounded-r-sm text-[11px] ${
-                  interp.level === 'URGENT' ? 'bg-red-50 border-red-500 text-red-900' :
-                  interp.level === 'ANORMAL' ? 'bg-orange-50 border-orange-500 text-orange-900' :
-                  interp.level === 'ATTENTION' ? 'bg-yellow-50 border-yellow-500 text-yellow-900' :
-                  'bg-emerald-50 border-emerald-500 text-emerald-900'
-                }`}>
-                  <div className="font-bold uppercase mb-1">
-                    🔬 Interprétation Widal & Felix
-                  </div>
-                  <div className="font-bold text-[12px] mb-1">
-                    {interp.conclusion}
-                  </div>
-                  <div className="mb-2">
-                    {interp.details}
-                  </div>
-                  {interp.conseil && (
-                    <div className="text-[10px] whitespace-pre-line mb-1 opacity-90">
-                      💡 {interp.conseil}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })()}
-
-        <div className="mt-2 flex flex-col gap-1">
-          <label
-            className="flex items-center gap-1 text-[11px] font-bold uppercase"
-            style={{ color: theme.labelColor }}
-          >
-            <MessageSquare className="w-3 h-3" />
-            Commentaire {exam.name} :
-          </label>
-          {readOnly ? (
-            <div className="w-full bg-white border border-[#D1D5DB] rounded-sm p-2 text-[12px] text-slate-900 min-h-[40px] whitespace-pre-wrap">
-              {resultsData[`COMMENT_${exam.id}`] || <span className="text-slate-400 italic">Aucun commentaire</span>}
-            </div>
-          ) : (
-            <textarea
-              rows={2}
-              placeholder="Saisir une observation, un commentaire ou une conclusion..."
-              value={resultsData[`COMMENT_${exam.id}`] || ''}
-              onChange={(e) => handleResultChange(`COMMENT_${exam.id}`, e.target.value)}
-              className="w-full bg-white border border-[#D1D5DB] rounded-sm p-2 text-[12px] text-slate-900 outline-none focus:border-[var(--exam-color)] focus:ring-1 focus:ring-[var(--exam-color)]"
-            />
-          )}
-        </div>
+        <ExamCommentField
+          examId={exam.id}
+          resultsData={resultsData}
+          theme={theme}
+          readOnly={readOnly}
+          onResultChange={handleResultChange}
+        />
       </div>
     </div>
   );

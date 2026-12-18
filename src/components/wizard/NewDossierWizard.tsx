@@ -1,9 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   User,
-  TestTubes,
-  FileCheck,
   Search,
   Printer,
   Save,
@@ -16,11 +14,6 @@ import {
   Plus,
   ChevronRight,
   ChevronLeft,
-  Droplet,
-  Bug,
-  FlaskConical,
-  Shield,
-  Activity,
   MessageSquare
 } from 'lucide-react';
 import { DossierReport, ExamDefinition, Patient, Prescriber } from '../../types';
@@ -29,27 +22,21 @@ import {
   getEffectiveReference,
   interpretHematologyNFS,
 } from '../../utils/interpretation';
-import { ResultGrid } from '../saisie/ResultGrid';
+import { ExamResultForm } from '../forms/ExamResultForm';
+import { getExamFormTheme } from '../forms/examTheme';
+import { recomputeNfsDerivedValues } from '../../engines/calculation/hematology';
+import {
+  getConsolidatedExamCommentKey,
+  getExamCommentText,
+} from '../../utils/examComments';
 import { generateDossierId, generatePatientId } from '../../utils/idGenerator';
-
-const getExamStyles = (examId: string) => {
-  if (examId.startsWith('EXM-NFS') || examId.includes('HEMATO')) {
-    return { bg: 'linear-gradient(to bottom right, #FEF2F2, #FFF1F2)', headerBg: 'linear-gradient(to right, #DC2626, #EF4444)', border: '#DC2626', icon: Droplet, labelColor: '#DC2626' };
-  }
-  if (examId.includes('GOUTTE-EPAISSE') || examId.includes('PARASITO')) {
-    return { bg: 'linear-gradient(to bottom right, #FFF7ED, #FFEDD5)', headerBg: 'linear-gradient(to right, #EA580C, #F97316)', border: '#EA580C', icon: Bug, labelColor: '#EA580C' };
-  }
-  if (examId.startsWith('EXM-BIO')) {
-    return { bg: 'linear-gradient(to bottom right, #ECFDF5, #D1FAE5)', headerBg: 'linear-gradient(to right, #059669, #10B981)', border: '#059669', icon: FlaskConical, labelColor: '#059669' };
-  }
-  if (examId.startsWith('EXM-SERO')) {
-    return { bg: 'linear-gradient(to bottom right, #FEFCE8, #FEF08A)', headerBg: 'linear-gradient(to right, #CA8A04, #EAB308)', border: '#CA8A04', icon: Shield, labelColor: '#CA8A04' };
-  }
-  if (examId.startsWith('EXM-HORM')) {
-    return { bg: 'linear-gradient(to bottom right, #FDF2F8, #FBCFE8)', headerBg: 'linear-gradient(to right, #DB2777, #EC4899)', border: '#DB2777', icon: Activity, labelColor: '#DB2777' };
-  }
-  return { bg: 'linear-gradient(to bottom right, #F8FAFC, #F1F5F9)', headerBg: 'linear-gradient(to right, #475569, #64748B)', border: '#475569', icon: FileCheck, labelColor: '#475569' };
-};
+import {
+  CLINICAL_PACKS,
+  computePackPricing,
+  formatFcfa,
+  getPackExamIds,
+  type PackId,
+} from '../../data/packs';
 
 interface NewDossierWizardProps {
   isOpen: boolean;
@@ -78,16 +65,12 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
   onCreateDossier,
   onUpdateDossier,
 }) => {
-  if (!isOpen) return null;
-
-  if (!isOpen) return null;
-
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [errorMessage, setErrorMessage] = useState('');
 
   // Step 1: Patient mode (existing vs new)
   const [patientMode, setPatientMode] = useState<'existing' | 'new'>(
-    initialPatientId || editDossier ? 'existing' : 'existing'
+    patients.length === 0 ? 'new' : 'existing'
   );
   const [selectedPatientId, setSelectedPatientId] = useState<string>(
     editDossier ? editDossier.patientId : initialPatientId || patients[0]?.id || ''
@@ -101,7 +84,7 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
   const [newPatientDob, setNewPatientDob] = useState('');
   const [newPatientPhone, setNewPatientPhone] = useState('+225 ');
   const [newPatientPrescripteur, setNewPatientPrescripteur] = useState(
-    prescribers[0]?.nom || 'IDE Camara'
+    prescribers[0]?.nom || ''
   );
   const [newPatientService, setNewPatientService] = useState('Consultation Externe');
   const [newPatientClinical, setNewPatientClinical] = useState('');
@@ -112,62 +95,90 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
   const [dossierDate, setDossierDate] = useState(
     editDossier ? editDossier.date : new Date().toISOString().slice(0, 10)
   );
+  const [dossierTime, setDossierTime] = useState(
+    editDossier?.heurePrelevement || new Date().toTimeString().slice(0, 5)
+  );
+  const [technicien, setTechnicien] = useState(editDossier?.technicien || '');
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const draftKey = `chaplab:draft:${editDossier?.id ?? 'new-dossier'}`;
   const [examSearch, setExamSearch] = useState('');
   const [selectedExamIds, setSelectedExamIds] = useState<string[]>(() => {
     if (editDossier) return editDossier.examensInclus || [];
-    if (initialPackId === 'PACK_BPN') {
-      return ['EXM-NFS', 'EXM-GS-RH', 'EXM-ELECTRO-HB', 'EXM-GOUTTE-EPAISSE', 'EXM-BIO-GLYCEMIE', 'EXM-SERO-INFECTIEUX', 'EXM-URINES-BANDELETTE'];
-    }
-    if (initialPackId === 'BILAN_METABOLIQUE') {
-      return ['EXM-BIO-GLYCEMIE', 'EXM-BIO-RENAL', 'EXM-BIO-LIPIDIQUE'];
-    }
+    const packExamIds = initialPackId ? getPackExamIds(initialPackId) : [];
+    if (packExamIds.length > 0) return packExamIds;
     return ['EXM-NFS', 'EXM-GOUTTE-EPAISSE'];
   });
 
-  // Step 3: Results inputs
+  // Step 3: Results inputs — vides par défaut, jamais préremplis
   const [resultsData, setResultsData] = useState<Record<string, any>>(() => {
     if (editDossier) return { ...editDossier.resultats };
-    const initial: Record<string, any> = {};
-    if (selectedExamIds.includes('EXM-GOUTTE-EPAISSE')) {
-      initial['GE_RESULTAT'] = 'Négatif';
-      initial['GE_ESPECE'] = 'Absence de parasite';
-      initial['GE_FORMES'] = 'Aucune forme parasitaire';
-      initial['GE_DENSITE'] = 0;
-    }
-    return initial;
+    // Aucun préremplissage automatique : les résultats doivent être saisis par le biologiste
+    return {};
   });
   const [examAutomates, setExamAutomates] = useState<Record<string, string>>(() => editDossier?.examAutomates || {});
   const [observations, setObservations] = useState(editDossier?.observations || '');
 
-  // Active patient resolved
-  const activePatient: Patient =
-    patientMode === 'existing'
-      ? patients.find((p) => p.id === selectedPatientId) || patients[0]
-      : {
-          id: generatePatientId(patients),
-          nom: newPatientNom || 'NOUVEAU',
-          prenom: newPatientPrenom || 'PATIENT',
-          sexe: newPatientSexe,
-          age: Number(newPatientAge) || 30,
-          dateNaissance: newPatientDob,
-          telephone: newPatientPhone,
-          prescripteur: newPatientPrescripteur,
-          service: newPatientService,
-          prelevement: sampleType,
-          renseignementsCliniques: newPatientClinical,
-          dateCreation: new Date().toISOString().slice(0, 10),
-        };
+  // Enregistrement local automatique du brouillon de saisie (jamais une validation).
+  useEffect(() => {
+    if (step !== 3) return;
+    const timer = window.setTimeout(() => {
+      try {
+        const savedAt = new Date().toISOString();
+        window.localStorage.setItem(
+          draftKey,
+          JSON.stringify({ resultsData, examAutomates, savedAt })
+        );
+        setLastSavedAt(
+          new Date().toLocaleTimeString('fr-FR', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          })
+        );
+      } catch {
+        // Le brouillon local ne doit jamais bloquer la saisie.
+      }
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [resultsData, examAutomates, step, draftKey]);
 
-  // Quick Pack selection helpers
-  const handleApplyPack = (packType: 'PACK_BPN' | 'BILAN_METABOLIQUE' | 'BILAN_PEDIATRIQUE') => {
+  // Patient affiché dans les formulaires. Un dossier ne peut jamais être
+  // saisi sans patient : si la base est vide, le brouillon de nouveau patient
+  // sert de contexte et l'utilisateur est invité à le renseigner.
+  const newPatientDraft: Patient = {
+    id: generatePatientId(patients),
+    nom: newPatientNom || 'NOUVEAU',
+    prenom: newPatientPrenom || 'PATIENT',
+    sexe: newPatientSexe,
+    age: Number(newPatientAge) || 30,
+    dateNaissance: newPatientDob,
+    telephone: newPatientPhone,
+    prescripteur: newPatientPrescripteur,
+    service: newPatientService,
+    prelevement: sampleType,
+    renseignementsCliniques: newPatientClinical,
+    dateCreation: new Date().toISOString().slice(0, 10),
+  };
+
+  const existingPatient =
+    patients.find((p) => p.id === selectedPatientId) || patients[0];
+  const activePatient: Patient =
+    patientMode === 'existing' && existingPatient ? existingPatient : newPatientDraft;
+  const canContinueFromPatientStep =
+    patientMode === 'new'
+      ? Boolean(newPatientNom.trim() && newPatientPrenom.trim())
+      : Boolean(existingPatient);
+
+  // Quick Pack selection helpers — composition issue de la définition unique des packs
+  const handleApplyPack = (packType: PackId) => {
+    const packExamIds = getPackExamIds(packType);
+    if (packExamIds.length > 0) setSelectedExamIds(packExamIds);
+
     if (packType === 'PACK_BPN') {
-      setSelectedExamIds(['EXM-NFS', 'EXM-GS-RH', 'EXM-ELECTRO-HB', 'EXM-GOUTTE-EPAISSE', 'EXM-BIO-GLYCEMIE', 'EXM-SERO-INFECTIEUX', 'EXM-URINES-BANDELETTE']);
       setSampleType('Sang total EDTA + Sérum + Urines');
     } else if (packType === 'BILAN_METABOLIQUE') {
-      setSelectedExamIds(['EXM-BIO-GLYCEMIE', 'EXM-BIO-RENAL', 'EXM-BIO-LIPIDIQUE']);
       setSampleType('Sérum à jeun + Plasma fluoré');
     } else if (packType === 'BILAN_PEDIATRIQUE') {
-      setSelectedExamIds(['EXM-NFS', 'EXM-ELECTRO-HB', 'EXM-GOUTTE-EPAISSE', 'EXM-GS-RH']);
       setSampleType('Sang total EDTA');
     }
   };
@@ -176,14 +187,19 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
     setResultsData((prev) => {
       const updated = { ...prev, [paramId]: val };
 
-      // Auto compute absolute counts for leukocytic formula
-      if (paramId.endsWith('_PCT') && updated.NFS_WBC) {
-        const baseKey = paramId.replace('_PCT', '');
-        const wbc = parseFloat(String(updated.NFS_WBC));
-        const pct = parseFloat(String(val));
-        if (!isNaN(wbc) && !isNaN(pct)) {
-          updated[`${baseKey}_ABS`] = parseFloat(((pct * wbc) / 100).toFixed(2));
-        }
+      // Les valeurs absolues de la NFS sont recalculées, jamais saisies comme des mesures.
+      const isNfsDerivedInput =
+        paramId === 'NFS_WBC' ||
+        paramId.startsWith('NFS_NEUT_') ||
+        paramId.startsWith('NFS_LYM_') ||
+        paramId.startsWith('NFS_MONO_') ||
+        paramId.startsWith('NFS_EOS_') ||
+        paramId.startsWith('NFS_BASO_') ||
+        // Formule 3-part : MID% et GRA% alimentent aussi les valeurs absolues.
+        paramId.startsWith('NFS_MID_') ||
+        paramId.startsWith('NFS_GRA_');
+      if (isNfsDerivedInput) {
+        return recomputeNfsDerivedValues(updated);
       }
 
       return updated;
@@ -194,10 +210,12 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
     if (selectedExamIds.includes('EXM-NFS')) {
       const interp = interpretHematologyNFS(resultsData, activePatient);
       setResultsData((prev) => {
-        const lead = prev['COMMENT_EXM-NFS'] ? `${prev['COMMENT_EXM-NFS']}\n\n` : '';
+        const lead = getExamCommentText(prev, 'EXM-NFS');
         return {
           ...prev,
-          'COMMENT_EXM-NFS': `${lead}Conclusion Biologique : ${interp.summary}`
+          [getConsolidatedExamCommentKey('EXM-NFS')]: `${
+            lead ? `${lead}\n\n` : ''
+          }Conclusion Biologique : ${interp.summary}`,
         };
       });
     }
@@ -210,9 +228,9 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
     const examTitle =
       selectedExamIds.length === 1
         ? catalog.find((e) => e.id === selectedExamIds[0])?.name || 'Bilan d’analyse'
-        : selectedExamIds.includes('EXM-ELECTRO-HB') && selectedExamIds.includes('EXM-SERO-INFECTIEUX')
+        : selectedExamIds.includes('EXM-ELECTRO-HB') && selectedExamIds.includes('EXM-SERO-TOXOPLASMOSE')
         ? 'Pack Bilan Prénatal Maternité (BPN)'
-        : selectedExamIds.includes('EXM-BIO-LIPIDIQUE')
+        : selectedExamIds.includes('EXM-BIO-CREATININE')
         ? 'Bilan Métabolique & Biochimie'
         : 'Analyses Médicales Multi-paramètres';
 
@@ -220,6 +238,8 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
       id: editDossier ? editDossier.id : generateDossierId(existingDossiers),
       patientId: activePatient.id,
       date: dossierDate,
+      heurePrelevement: dossierTime,
+      technicien: technicien || undefined,
       nomExamen: examTitle,
       type:
         selectedExamIds.length > 3
@@ -229,11 +249,13 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
           : 'STANDARD',
       sampleType,
       automateType,
-      prescripteur: activePatient.prescripteur || 'Consultation Externe',
-      service: activePatient.service || 'Dispensaire',
-      statut: editDossier ? editDossier.statut : 'VALIDE',
-      biologisteValidateur: editDossier ? editDossier.biologisteValidateur : 'Dr. Ivane B. Kouassi',
-      dateValidation: editDossier ? editDossier.dateValidation : `${dossierDate} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`,
+      prescripteur: activePatient.prescripteur || '',
+      service: activePatient.service || '',
+      // Un nouveau dossier commence en EN_COURS — la validation est une action séparée
+      statut: editDossier ? editDossier.statut : 'EN_COURS',
+      // Ne pas inventer de biologiste validateur — sera renseigné lors de la validation réelle
+      biologisteValidateur: editDossier ? editDossier.biologisteValidateur : undefined,
+      dateValidation: editDossier ? editDossier.dateValidation : undefined,
       observations: observations,
       examensInclus: selectedExamIds,
       resultats: resultsData,
@@ -245,9 +267,17 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
     } else {
       onCreateDossier(finalDossier, createdPatient, shouldPrint);
     }
+
+    try {
+      window.localStorage.removeItem(draftKey);
+    } catch {
+      // ignore
+    }
     
     onClose();
   };
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 select-none">
@@ -278,7 +308,7 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
           </button>
           <button
             onClick={() => {
-              if (step >= 2 || (patientMode === 'existing' || (newPatientNom.trim() && newPatientPrenom.trim()))) {
+              if (step >= 2 || canContinueFromPatientStep) {
                 setStep(2);
                 setErrorMessage('');
               }
@@ -292,7 +322,7 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
           </button>
           <button
             onClick={() => {
-              if (step >= 3 || (selectedExamIds.length > 0 && (patientMode === 'existing' || (newPatientNom.trim() && newPatientPrenom.trim())))) {
+              if (step >= 3 || (selectedExamIds.length > 0 && canContinueFromPatientStep)) {
                 setStep(3);
                 setErrorMessage('');
               }
@@ -323,12 +353,15 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
               <div className="flex items-center">
                 <button
                   type="button"
+                  disabled={patients.length === 0}
                   onClick={() => {
                     setPatientMode('existing');
                     setErrorMessage('');
                   }}
                   className={`h-7 px-4 text-[12px] font-bold rounded-l-sm border border-slate-300 transition-colors ${
-                    patientMode === 'existing'
+                    patients.length === 0
+                      ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                      : patientMode === 'existing'
                       ? 'bg-[#5B46F6] text-white border-[#5B46F6]'
                       : 'bg-white text-slate-600 hover:bg-slate-50 border-r-0'
                   }`}
@@ -368,6 +401,12 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
                         </option>
                       ))}
                     </select>
+                    {patients.length === 0 && (
+                      <p className="mt-1 text-[11px] text-amber-700">
+                        Aucun patient enregistré. Sélectionnez « Nouveau Patient » pour créer le
+                        dossier.
+                      </p>
+                    )}
                   </div>
 
                   {/* Summary card of chosen patient */}
@@ -511,7 +550,7 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
           {step === 2 && (
             <div className="flex flex-col gap-3">
               {/* Pre-analytical parameters (Sample & Automate) */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-sm">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                     Date de Prélèvement
@@ -520,6 +559,18 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
                     type="date"
                     value={dossierDate}
                     onChange={(e) => setDossierDate(e.target.value)}
+                    className="w-full h-7 bg-white border border-slate-300 focus:border-[#5B46F6] rounded-sm px-2 text-[12px] text-slate-900 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Heure
+                  </label>
+                  <input
+                    type="time"
+                    value={dossierTime}
+                    onChange={(e) => setDossierTime(e.target.value)}
                     className="w-full h-7 bg-white border border-slate-300 focus:border-[#5B46F6] rounded-sm px-2 text-[12px] text-slate-900 outline-none"
                   />
                 </div>
@@ -543,6 +594,28 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
                   </select>
                 </div>
 
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Technicien
+                  </label>
+                  <input
+                    type="text"
+                    value={technicien}
+                    onChange={(e) => setTechnicien(e.target.value)}
+                    placeholder="Nom du technicien"
+                    className="w-full h-7 bg-white border border-slate-300 focus:border-[#5B46F6] rounded-sm px-2 text-[12px] text-slate-900 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Statut
+                  </label>
+                  <div className="flex h-7 items-center rounded-sm border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-600">
+                    {editDossier?.statut || 'Brouillon'}
+                  </div>
+                </div>
+
               </div>
 
               {/* Quick Packs Selector Buttons */}
@@ -551,35 +624,34 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
                   Sélection Rapide par Pack Clinique :
                 </label>
                 <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleApplyPack('PACK_BPN')}
-                    className="p-2 bg-rose-600 hover:bg-rose-700 text-center cursor-pointer rounded-full shadow-sm transition-colors border-none smooth-press"
-                  >
-                    <div className="text-[12px] font-bold text-white">
-                      Pack BPN Maternité
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleApplyPack('BILAN_METABOLIQUE')}
-                    className="p-2 bg-blue-600 hover:bg-blue-700 text-center cursor-pointer rounded-full shadow-sm transition-colors border-none smooth-press"
-                  >
-                    <div className="text-[12px] font-bold text-white">
-                      Bilan Métabolique
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleApplyPack('BILAN_PEDIATRIQUE')}
-                    className="p-2 bg-emerald-600 hover:bg-emerald-700 text-center cursor-pointer rounded-full shadow-sm transition-colors border-none smooth-press"
-                  >
-                    <div className="text-[12px] font-bold text-white">
-                      Bilan Pédiatrique BPS
-                    </div>
-                  </button>
+                  {CLINICAL_PACKS.map((pack) => {
+                    const { price } = computePackPricing(pack, catalog);
+                    const buttonClass =
+                      pack.id === 'PACK_BPN'
+                        ? 'bg-rose-600 hover:bg-rose-700'
+                        : pack.id === 'BILAN_METABOLIQUE'
+                        ? 'bg-blue-600 hover:bg-blue-700'
+                        : 'bg-emerald-600 hover:bg-emerald-700';
+                    const label =
+                      pack.id === 'PACK_BPN'
+                        ? 'Pack BPN Maternité'
+                        : pack.id === 'BILAN_METABOLIQUE'
+                        ? 'Bilan Métabolique'
+                        : 'Bilan Pédiatrique BPS';
+                    return (
+                      <button
+                        key={pack.id}
+                        type="button"
+                        onClick={() => handleApplyPack(pack.id)}
+                        className={`p-2 text-center cursor-pointer rounded-full shadow-sm transition-colors border-none smooth-press ${buttonClass}`}
+                      >
+                        <div className="text-[12px] font-bold text-white">{label}</div>
+                        <div className="mt-0.5 text-[10px] font-semibold text-white/90">
+                          {formatFcfa(price)}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -656,22 +728,29 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
                 <span>
                   Saisie pour {activePatient.nom} {activePatient.prenom}
                 </span>
-                <button
-                  type="button"
-                  onClick={handleAutoInterpret}
-                  className="flex items-center gap-1 hover:text-blue-600 transition-colors cursor-pointer"
-                >
-                  <Sparkles className="w-3 h-3" /> Auto-interprétation
-                </button>
+                <span className="flex items-center gap-3">
+                  {lastSavedAt && (
+                    <span className="text-[10px] font-normal text-emerald-600">
+                      Brouillon enregistré à {lastSavedAt}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleAutoInterpret}
+                    className="flex items-center gap-1 hover:text-blue-600 transition-colors cursor-pointer"
+                  >
+                    <Sparkles className="w-3 h-3" /> Auto-interprétation
+                  </button>
+                </span>
               </div>
 
               {selectedExamIds.map((examId) => {
                 const exam = catalog.find((e) => e.id === examId);
                 if (!exam) return null;
-                const theme = getExamStyles(exam.id);
+                const theme = getExamFormTheme(exam);
 
                 return (
-                  <ResultGrid
+                  <ExamResultForm
                     key={exam.id}
                     exam={exam}
                     resultsData={resultsData}
@@ -680,6 +759,14 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
                     onResultChange={handleResultChange}
                     automate={examAutomates[exam.id]}
                     onAutomateChange={(val) => setExamAutomates(prev => ({ ...prev, [exam.id]: val }))}
+                    meta={{
+                      dossierId: editDossier?.id,
+                      date: dossierDate,
+                      time: dossierTime,
+                      statut: editDossier?.statut || 'Brouillon',
+                      technicien: technicien || undefined,
+                    }}
+                    lastSavedAt={lastSavedAt}
                   />
                 );
               })}
@@ -712,8 +799,12 @@ export const NewDossierWizard: React.FC<NewDossierWizardProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    if (step === 1 && patientMode === 'new' && (!newPatientNom.trim() || !newPatientPrenom.trim())) {
-                      setErrorMessage('Veuillez renseigner le nom et le prénom du patient.');
+                    if (step === 1 && !canContinueFromPatientStep) {
+                      setErrorMessage(
+                        patientMode === 'existing'
+                          ? 'Aucun patient sélectionné. Créez un nouveau patient pour continuer.'
+                          : 'Veuillez renseigner le nom et le prénom du patient.'
+                      );
                       return;
                     }
                     if (step === 2 && selectedExamIds.length === 0) {

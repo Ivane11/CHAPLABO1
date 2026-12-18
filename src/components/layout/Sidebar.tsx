@@ -14,6 +14,8 @@ import {
   ChevronDown,
   Cpu,
   MessageCircle,
+  ShieldCheck,
+  Calculator,
 } from 'lucide-react';
 import { LabSettings } from '../../types';
 
@@ -24,8 +26,10 @@ export type ActiveView =
   | 'patients'
   | 'patient-profile'
   | 'exams'
+  | 'references'
   | 'packs'
   | 'anatomy'
+  | 'accounting'
   | 'admin';
 
 interface SidebarProps {
@@ -34,6 +38,7 @@ interface SidebarProps {
   patientsCount: number;
   pendingValidationCount: number;
   onOpenNewDossier: () => void;
+  onLogout: () => void;
   settings?: LabSettings;
 }
 
@@ -43,6 +48,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   patientsCount,
   pendingValidationCount,
   onOpenNewDossier,
+  onLogout,
   settings,
 }) => {
   // Navigation réelle du Laboratoire Médical
@@ -76,9 +82,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: FlaskConical,
     },
     {
+      id: 'references' as ActiveView,
+      label: 'Référentiel Biologique',
+      icon: ShieldCheck,
+    },
+    {
       id: 'anatomy' as ActiveView,
       label: 'Cartographie 3D',
       icon: Activity,
+    },
+    {
+      id: 'accounting' as ActiveView,
+      label: 'Comptabilité',
+      icon: Calculator,
     },
     {
       id: 'admin' as ActiveView,
@@ -132,6 +148,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   key={item.id}
                   onClick={() => setActiveView(item.id)}
+                  title={item.label}
                   className={`w-full flex items-center justify-between px-3 py-1.5 rounded-[12px] text-[12px] font-medium transition-all cursor-pointer smooth-press ${
                     isActive
                       ? 'bg-gradient-to-r from-[#4F46E5]/12 to-[#7C3AED]/5 border-l-[3px] border-[#4F46E5] text-[#4338CA] font-bold'
@@ -194,6 +211,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           >
             <HelpCircle className="w-[18px] h-[18px] text-slate-400" />
             <span>Guide d'utilisation</span>
+          </button>
+
+          <button
+            onClick={onLogout}
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-semibold text-rose-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer smooth-press"
+          >
+            <LogOut className="w-[18px] h-[18px]" />
+            <span>Déconnexion</span>
           </button>
         </div>
 

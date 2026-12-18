@@ -3,16 +3,13 @@ import {
   X,
   Printer,
   Edit,
-  FileCheck,
   User,
-  Activity,
   Calendar,
-  Microscope,
   Stethoscope,
-  TestTubes,
 } from 'lucide-react';
 import { DossierReport, Patient, ExamDefinition } from '../../types';
-import { ResultGrid } from '../saisie/ResultGrid';
+import { ExamResultForm } from '../forms/ExamResultForm';
+import { getExamFormTheme } from '../forms/examTheme';
 
 interface DossierDetailModalProps {
   isOpen: boolean;
@@ -24,19 +21,6 @@ interface DossierDetailModalProps {
   onEdit: (dossier: DossierReport) => void;
 }
 
-const getExamStyles = (examId: string) => {
-  if (examId.startsWith('EXM-NFS') || examId.includes('HEMATO')) {
-    return { bg: 'linear-gradient(to bottom right, #FEF2F2, #FFF1F2)', headerBg: 'linear-gradient(to right, #DC2626, #EF4444)', border: '#DC2626', icon: Activity, labelColor: '#DC2626' };
-  }
-  if (examId.includes('GOUTTE-EPAISSE') || examId.includes('PARASITO')) {
-    return { bg: 'linear-gradient(to bottom right, #FFF7ED, #FFEDD5)', headerBg: 'linear-gradient(to right, #EA580C, #F97316)', border: '#EA580C', icon: Microscope, labelColor: '#EA580C' };
-  }
-  if (examId.startsWith('EXM-BIO')) {
-    return { bg: 'linear-gradient(to bottom right, #ECFDF5, #D1FAE5)', headerBg: 'linear-gradient(to right, #059669, #10B981)', border: '#059669', icon: TestTubes, labelColor: '#059669' };
-  }
-  return { bg: 'linear-gradient(to bottom right, #F8FAFC, #F1F5F9)', headerBg: 'linear-gradient(to right, #475569, #64748B)', border: '#475569', icon: FileCheck, labelColor: '#475569' };
-};
-
 export const DossierDetailModal: React.FC<DossierDetailModalProps> = ({
   isOpen,
   onClose,
@@ -46,9 +30,9 @@ export const DossierDetailModal: React.FC<DossierDetailModalProps> = ({
   onPrint,
   onEdit,
 }) => {
-  if (!isOpen || !dossier || !patient) return null;
-
   const [activeTab, setActiveTab] = useState<'resume' | 'resultats' | 'observations' | 'historique'>('resultats');
+
+  if (!isOpen || !dossier || !patient) return null;
 
   const includedExams = dossier.examensInclus
     .map(id => catalog.find(e => e.id === id))
@@ -157,13 +141,21 @@ export const DossierDetailModal: React.FC<DossierDetailModalProps> = ({
           {activeTab === 'resultats' && (
             <div className="flex flex-col gap-3">
               {includedExams.map(exam => (
-                <ResultGrid
+                <ExamResultForm
                   key={exam.id}
                   exam={exam}
                   resultsData={dossier.resultats}
                   activePatient={patient}
-                  theme={getExamStyles(exam.id)}
+                  theme={getExamFormTheme(exam)}
                   readOnly={true}
+                  automate={dossier.examAutomates?.[exam.id]}
+                  meta={{
+                    dossierId: dossier.id,
+                    date: dossier.date,
+                    time: dossier.heurePrelevement,
+                    statut: dossier.statut,
+                    technicien: dossier.technicien,
+                  }}
                 />
               ))}
             </div>

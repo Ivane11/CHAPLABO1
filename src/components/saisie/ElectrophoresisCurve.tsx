@@ -117,22 +117,22 @@ export const ElectrophoresisCurve: React.FC<ElectrophoresisCurveProps> = ({ prof
         
         {/* Grille verticale */}
         {[180, 290, 400, 510, 620].map(x => (
-          <line key={x} x1={x} y1="30" x2={x} y2="340" stroke="#E5E7EB" strokeWidth="1" />
+          <line key={x} x1={x} y1="30" x2={x} y2="340" stroke="#E5E7EB" strokeWidth="1.25" />
         ))}
 
         {/* Axe X */}
-        <line x1="70" y1="340" x2="780" y2="340" stroke="#000" strokeWidth="1" />
-        <polygon points="780,336 788,340 780,344" fill="#000" />
-        <text x="425" y="380" fontSize="12" fill="#000" textAnchor="middle">
+        <line x1="70" y1="340" x2="780" y2="340" stroke="#000" strokeWidth="1.5" />
+        <polygon points="780,335 789,340 780,345" fill="#000" />
+        <text x="425" y="382" fontSize="16" fontWeight="600" fill="#000" textAnchor="middle">
           Temps de Migration / Temps de Rétention (s)
         </text>
 
         {/* Axe Y */}
-        <line x1="70" y1="340" x2="70" y2="30" stroke="#000" strokeWidth="1" />
-        <polygon points="66,30 70,22 74,30" fill="#000" />
+        <line x1="70" y1="340" x2="70" y2="30" stroke="#000" strokeWidth="1.5" />
+        <polygon points="65,30 70,21 75,30" fill="#000" />
         <text 
           x="20" y="185" 
-          fontSize="12" fill="#374151" 
+          fontSize="16" fontWeight="600" fill="#374151" 
           textAnchor="middle" 
           transform="rotate(-90 20 185)"
         >
@@ -140,7 +140,7 @@ export const ElectrophoresisCurve: React.FC<ElectrophoresisCurveProps> = ({ prof
         </text>
 
         {/* Bruit de fond */}
-        <path d={generateNoisePath()} fill="#D1D5DB" fillOpacity="0.5" stroke="#9CA3AF" strokeWidth="1" />
+        <path d={generateNoisePath()} fill="#D1D5DB" fillOpacity="0.5" stroke="#9CA3AF" strokeWidth="1.25" />
 
         {/* Pics */}
         {peaks.map((p, idx) => {
@@ -180,14 +180,14 @@ export const ElectrophoresisCurve: React.FC<ElectrophoresisCurveProps> = ({ prof
                 fill={colors.fill}
                 fillOpacity="0.85"
                 stroke={colors.stroke}
-                strokeWidth="1.5"
+                strokeWidth="2"
                 strokeLinejoin="round"
               />
               {p.label && (
                 <text
                   x={x_center}
-                  y={340 - max_h_pixels - 10}
-                  fontSize="14"
+                  y={340 - max_h_pixels - 12}
+                  fontSize="18"
                   fontWeight="bold"
                   fill="#1F2937"
                   textAnchor="middle"
@@ -200,26 +200,26 @@ export const ElectrophoresisCurve: React.FC<ElectrophoresisCurveProps> = ({ prof
         })}
 
         {/* Légende */}
-        <g transform="translate(620, 50)">
-          <text x="0" y="0" fontSize="12" fontWeight="bold" textDecoration="underline" fill="#000">
+        <g transform="translate(618, 44)">
+          <text x="0" y="0" fontSize="15" fontWeight="bold" textDecoration="underline" fill="#000">
             Fractions
           </text>
           
           {/* Hb A */}
-          <rect x="0" y="15" width="12" height="12" fill="#1E5FAA" stroke="#0F3F7A" strokeWidth="1" />
-          <text x="18" y="25" fontSize="11" fill="#000">Hb A</text>
+          <rect x="0" y="16" width="14" height="14" fill="#1E5FAA" stroke="#0F3F7A" strokeWidth="1.25" />
+          <text x="21" y="28" fontSize="14" fill="#000">Hb A</text>
 
           {/* Hb S/F */}
-          <rect x="0" y="35" width="12" height="12" fill="#4CAF50" stroke="#2E7D32" strokeWidth="1" />
-          <text x="18" y="45" fontSize="11" fill="#000">Hb S/F</text>
+          <rect x="0" y="38" width="14" height="14" fill="#4CAF50" stroke="#2E7D32" strokeWidth="1.25" />
+          <text x="21" y="50" fontSize="14" fill="#000">Hb S/F</text>
           
           {/* Autres */}
-          <rect x="0" y="55" width="12" height="12" fill="#F4B942" stroke="#C58F00" strokeWidth="1" />
-          <text x="18" y="65" fontSize="11" fill="#000">Autres</text>
+          <rect x="0" y="60" width="14" height="14" fill="#F4B942" stroke="#C58F00" strokeWidth="1.25" />
+          <text x="21" y="72" fontSize="14" fill="#000">Autres</text>
 
           {/* Bruit de fond */}
-          <rect x="0" y="75" width="12" height="12" fill="#D1D5DB" fillOpacity="0.5" stroke="#9CA3AF" strokeWidth="1" />
-          <text x="18" y="85" fontSize="11" fill="#000">Bruit de fond</text>
+          <rect x="0" y="82" width="14" height="14" fill="#D1D5DB" fillOpacity="0.5" stroke="#9CA3AF" strokeWidth="1.25" />
+          <text x="21" y="94" fontSize="14" fill="#000">Bruit de fond</text>
         </g>
       </svg>
     </div>

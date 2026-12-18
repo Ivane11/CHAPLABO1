@@ -1,0 +1,46 @@
+import React from 'react';
+import { ExamFormFrame } from './ExamFormFrame';
+import { ResultEntryTable } from './ResultEntryTable';
+import { ExamCommentField } from './ExamCommentField';
+import { ExamFormProps } from './types';
+
+export const SerologyForm: React.FC<ExamFormProps> = ({
+  exam,
+  resultsData,
+  activePatient,
+  theme,
+  readOnly,
+  onResultChange,
+  automate,
+  onAutomateChange,
+  meta,
+}) => {
+  return (
+    <ExamFormFrame
+      exam={exam}
+      activePatient={activePatient}
+      theme={theme}
+      meta={meta}
+      readOnly={readOnly}
+      automate={automate}
+      onAutomateChange={onAutomateChange}
+    >
+      <ResultEntryTable
+        exam={exam}
+        resultsData={resultsData}
+        activePatient={activePatient}
+        theme={theme}
+        readOnly={readOnly}
+        onResultChange={onResultChange}
+      />
+
+      <ExamCommentField
+        examId={exam.id}
+        resultsData={resultsData}
+        theme={theme}
+        readOnly={readOnly}
+        onResultChange={onResultChange}
+      />
+    </ExamFormFrame>
+  );
+};

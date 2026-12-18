@@ -17,12 +17,22 @@ import {
   Eye,
   Plus,
 } from 'lucide-react';
-import { DossierReport, ExamDefinition, Patient } from '../../types';
+import { DossierReport, ExamDefinition, ExamParameter, Patient } from '../../types';
 import {
   evaluateParameterValue,
   getEffectiveReference,
   interpretHematologyNFS,
 } from '../../utils/interpretation';
+import {
+  getNfsDifferentialMode,
+  NFS_PRINT_PARAM_IDS,
+} from '../../data/automates';
+import {
+  getNfsModelSourceId,
+  getNfsPrintLabel,
+} from '../../utils/nfsPrint';
+import { getExamFormTheme } from '../forms/examTheme';
+import { hasReportValue } from '../../utils/reportContent';
 
 interface PatientProfileViewProps {
   patient: Patient;
@@ -35,83 +45,6 @@ interface PatientProfileViewProps {
   onPrintReport: (dossier: DossierReport) => void;
   onViewDossier?: (dossier: DossierReport) => void;
 }
-
-const getExamTheme = (examName: string) => {
-  const name = examName.toLowerCase();
-  if (name.includes('nfs') || name.includes('hémato') || name.includes('sang')) {
-    return {
-      id: 'hematology',
-      primary: '#475569',
-      gradient: 'from-[#F1F5F9] to-[#E2E8F0]',
-      borderB: 'border-[#CBD5E1]',
-      text: 'text-[#334155]',
-      badgeBg: 'bg-[#F1F5F9]',
-      badgeText: 'text-[#475569]',
-      ringFocus: 'focus:border-[#334155] focus:ring-[#334155]/20',
-      tabBg: 'bg-[#F1F5F9]',
-      tabBorder: 'border-t-[#475569]',
-      inputHover: 'hover:border-[#94A3B8]',
-    };
-  }
-  if (name.includes('paludisme') || name.includes('parasito') || name.includes('goutte')) {
-    return {
-      id: 'parasitology',
-      primary: '#E11D48',
-      gradient: 'from-[#FFF1F2] to-[#FFE4E6]',
-      borderB: 'border-[#FECDD3]',
-      text: 'text-[#9F1239]',
-      badgeBg: 'bg-[#FFE4E6]',
-      badgeText: 'text-[#E11D48]',
-      ringFocus: 'focus:border-[#E11D48] focus:ring-[#E11D48]/20',
-      tabBg: 'bg-[#FFE4E6]',
-      tabBorder: 'border-t-[#E11D48]',
-      inputHover: 'hover:border-[#FDA4AF]',
-    };
-  }
-  if (name.includes('crp') || name.includes('biochimie') || name.includes('inflamm')) {
-    return {
-      id: 'biochemistry',
-      primary: '#0284C7',
-      gradient: 'from-[#F0F9FF] to-[#E0F2FE]',
-      borderB: 'border-[#BAE6FD]',
-      text: 'text-[#0369A1]',
-      badgeBg: 'bg-[#E0F2FE]',
-      badgeText: 'text-[#0284C7]',
-      ringFocus: 'focus:border-[#0284C7] focus:ring-[#0284C7]/20',
-      tabBg: 'bg-[#E0F2FE]',
-      tabBorder: 'border-t-[#0284C7]',
-      inputHover: 'hover:border-[#7DD3FC]',
-    };
-  }
-  if (name.includes('rénal') || name.includes('méta') || name.includes('urine')) {
-    return {
-      id: 'metabolic',
-      primary: '#D97706',
-      gradient: 'from-[#FFFBEB] to-[#FEF3C7]',
-      borderB: 'border-[#FDE68A]',
-      text: 'text-[#B45309]',
-      badgeBg: 'bg-[#FEF3C7]',
-      badgeText: 'text-[#D97706]',
-      ringFocus: 'focus:border-[#D97706] focus:ring-[#D97706]/20',
-      tabBg: 'bg-[#FEF3C7]',
-      tabBorder: 'border-t-[#D97706]',
-      inputHover: 'hover:border-[#FCD34D]',
-    };
-  }
-  return {
-    id: 'default',
-    primary: '#7C3AED',
-    gradient: 'from-[#F5F3FF] to-[#EDE9FE]',
-    borderB: 'border-[#DDD6FE]',
-    text: 'text-[#6D28D9]',
-    badgeBg: 'bg-[#EDE9FE]',
-    badgeText: 'text-[#7C3AED]',
-    ringFocus: 'focus:border-[#7C3AED] focus:ring-[#7C3AED]/20',
-    tabBg: 'bg-[#EDE9FE]',
-    tabBorder: 'border-t-[#7C3AED]',
-    inputHover: 'hover:border-[#C4B5FD]',
-  };
-};
 
 export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
   patient,
@@ -193,6 +126,119 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       return `${prefix}Conclusion Hémogramme : ${interpretation.summary}`;
     });
     setHasUnsavedChanges(true);
+  };
+
+  /**
+   * Une ligne de résultat, utilisée à l'identique par tous les examens.
+   * `valueKey` peut différer de l'identifiant du modèle NFS : la valeur reste
+   * stockée dans la clé native de l'automate (MID% ou NEUT%).
+   */
+  const renderParameterRow = (
+    examDef: ExamDefinition,
+    param: ExamParameter,
+    valueKey: string,
+    displayName: string,
+    theme: ReturnType<typeof getExamFormTheme>
+  ) => {
+    const currentValue = currentResults[valueKey] ?? '';
+    const ref = getEffectiveReference(param, patient, examDef.id, currentResults);
+    const evalRes = evaluateParameterValue(
+      currentValue,
+      param,
+      patient,
+      examDef.id,
+      currentResults
+    );
+    const isEmpty = currentValue === '';
+    const statusLabel = isEmpty
+      ? 'Non dosé'
+      : evalRes.status === 'NORMAL'
+        ? 'Normal'
+        : evalRes.status === 'HIGH'
+          ? 'Élevé ▲'
+          : evalRes.status === 'CRITICAL'
+            ? 'Critique ▲▲'
+            : evalRes.status === 'LOW'
+              ? 'Bas ▼'
+              : 'Non interprété';
+    const statusClass = isEmpty
+      ? 'text-slate-400 bg-white'
+      : evalRes.status === 'NORMAL'
+        ? 'text-[#15803D] bg-[#DCFCE7]'
+        : evalRes.status === 'LOW'
+          ? 'text-[#B45309] bg-[#FEF3C7]'
+          : evalRes.status === 'HIGH' || evalRes.status === 'CRITICAL'
+            ? 'text-[#B91C1C] bg-[#FEE2E2]'
+            : 'text-slate-600 bg-slate-100';
+
+    return (
+      <tr
+        key={`${examDef.id}-${valueKey}`}
+        className="border-b border-slate-300 h-7 group hover:bg-slate-50 transition-colors"
+      >
+        <td
+          className="px-2 py-0 text-[11px] font-semibold text-slate-800 border-r border-slate-300 align-middle"
+          title={
+            valueKey === param.id
+              ? param.name
+              : `${param.name} — source automate : ${valueKey}`
+          }
+        >
+          {displayName}
+        </td>
+        <td className="px-2 py-0 text-[10px] font-mono text-slate-500 border-r border-slate-300 text-center align-middle bg-white">
+          {param.unit || '—'}
+        </td>
+        <td className="p-0 border-r border-slate-300 bg-white relative align-middle">
+          {param.type === 'select' ? (
+            <select
+              id={`input-${valueKey}`}
+              value={currentValue}
+              onChange={(e) => handleFieldChange(valueKey, e.target.value)}
+              className="w-full h-full min-h-[27px] text-center px-1 text-[12px] font-bold text-slate-900 bg-transparent border-none outline-none focus:ring-1 focus:ring-[var(--exam-accent)] focus:bg-[var(--exam-soft)] cursor-pointer"
+              style={
+                {
+                  '--exam-accent': theme.border,
+                  '--exam-soft': theme.bg,
+                } as React.CSSProperties
+              }
+            >
+              <option value="">--</option>
+              {param.options?.map((opt) => (
+                <option key={opt} value={opt}>{opt}</option>
+              ))}
+            </select>
+          ) : param.type === 'textarea' ? (
+            <input
+              id={`input-${valueKey}`}
+              type="text"
+              value={currentValue}
+              onChange={(e) => handleFieldChange(valueKey, e.target.value)}
+              className="w-full h-full min-h-[27px] px-2 text-[12px] font-medium text-slate-900 bg-transparent border-none outline-none focus:ring-1 focus:ring-[var(--exam-accent)] focus:bg-[var(--exam-soft)]"
+              style={{ '--exam-accent': theme.border } as React.CSSProperties}
+            />
+          ) : (
+            <input
+              id={`input-${valueKey}`}
+              type="number"
+              step="any"
+              value={currentValue}
+              onChange={(e) => handleFieldChange(valueKey, e.target.value)}
+              className="w-full h-full min-h-[27px] text-right px-2 text-[12px] font-mono font-bold text-slate-900 bg-transparent border-none outline-none focus:ring-1 focus:ring-[var(--exam-accent)] focus:bg-[var(--exam-soft)]"
+              style={{ '--exam-accent': theme.border } as React.CSSProperties}
+            />
+          )}
+        </td>
+        <td className="px-2 py-0 text-[10px] text-slate-500 border-r border-slate-300 text-center align-middle bg-white">
+          {ref?.min !== undefined && ref?.max !== undefined
+            ? `${ref.min} – ${ref.max}`
+            : ref?.text || ref?.expected || '—'}
+        </td>
+        <td className={`px-1 py-0 text-[10px] font-bold text-center border-slate-300 align-middle ${statusClass}`}>
+          {statusLabel}
+        </td>
+      </tr>
+    );
   };
 
   return (
@@ -383,19 +429,30 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                     const examDef = catalog.find((e) => e.id === examId);
                     if (!examDef) return null;
                     const isActive = activeExamTabId === examId;
+                    const tabTheme = getExamFormTheme(examDef);
 
                     return (
                       <button
                         key={examId}
                         onClick={() => setActiveExamTabId(examId)}
-                        className={`h-7 px-3 text-[11px] font-bold rounded-t-sm border border-b-0 transition-colors cursor-pointer ${
+                        title={examDef.name}
+                        className={`h-7 shrink-0 whitespace-nowrap px-3 text-[11px] font-bold rounded-t-sm border border-b-0 transition-colors cursor-pointer ${
                           isActive
-                            ? `bg-white text-slate-900 border-slate-300 border-t-2 border-t-blue-600`
+                            ? 'border-slate-300 border-t-2'
                             : 'bg-slate-100 text-slate-500 border-transparent hover:bg-slate-200'
                         }`}
-                        style={isActive ? { marginBottom: '-1px' } : {}}
+                        style={
+                          isActive
+                            ? {
+                                marginBottom: '-1px',
+                                borderTopColor: tabTheme.border,
+                                color: tabTheme.labelColor,
+                                background: tabTheme.bg,
+                              }
+                            : {}
+                        }
                       >
-                        {examDef.name}
+                        {examDef.shortName || examDef.name}
                       </button>
                     );
                   })}
@@ -409,9 +466,24 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
 
                   const examDef = catalog.find((e) => e.id === examId);
                   if (!examDef) return null;
+                  const theme = getExamFormTheme(examDef);
+                  const isNfs = examDef.id === 'EXM-NFS';
+                  const nfsMode = getNfsDifferentialMode(
+                    selectedDossier.examAutomates?.['EXM-NFS']
+                  );
+                  const nfsParamsById = new Map<string, ExamParameter>();
+                  for (const section of examDef.sections) {
+                    for (const param of section.parameters) {
+                      nfsParamsById.set(param.id, param);
+                    }
+                  }
 
                   return (
-                    <div key={examDef.id} className="border border-slate-300 bg-white">
+                    <div
+                      key={examDef.id}
+                      className="border bg-white"
+                      style={{ borderColor: theme.border }}
+                    >
                       <table className="w-full text-left border-collapse table-fixed">
                         <colgroup>
                           <col className="w-auto" />
@@ -421,101 +493,128 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                           <col className="w-[110px]" />
                         </colgroup>
                         <thead>
-                          <tr className="bg-slate-100 border-b border-slate-300">
-                            <th className="px-2 py-1 text-[10px] font-bold text-slate-600 uppercase border-r border-slate-300">Paramètre</th>
-                            <th className="px-2 py-1 text-[10px] font-bold text-slate-600 uppercase border-r border-slate-300 text-center">Unité</th>
-                            <th className="px-2 py-1 text-[10px] font-bold text-slate-600 uppercase border-r border-slate-300 text-center">Valeur</th>
-                            <th className="px-2 py-1 text-[10px] font-bold text-slate-600 uppercase border-r border-slate-300 text-center">Références</th>
-                            <th className="px-2 py-1 text-[10px] font-bold text-slate-600 uppercase text-center">Statut</th>
+                          <tr
+                            className="border-b border-slate-300 text-white"
+                            style={{ background: theme.headerBg }}
+                          >
+                            <th className="px-2 py-1 text-[10px] font-bold uppercase border-r border-white/20">Paramètre</th>
+                            <th className="px-2 py-1 text-[10px] font-bold uppercase border-r border-white/20 text-center">Unité</th>
+                            <th className="px-2 py-1 text-[10px] font-bold uppercase border-r border-white/20 text-center">Valeur</th>
+                            <th className="px-2 py-1 text-[10px] font-bold uppercase border-r border-white/20 text-center">Références</th>
+                            <th className="px-2 py-1 text-[10px] font-bold uppercase text-center">Statut</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {examDef.sections.map((section, sIdx) => (
-                            <React.Fragment key={sIdx}>
-                              {section.title && (
-                                <tr className="bg-slate-200/50 border-b border-slate-300">
-                                  <td colSpan={5} className="px-2 py-1 text-[11px] font-extrabold uppercase text-slate-800">
-                                    {section.title}
-                                  </td>
-                                </tr>
-                              )}
-
-                              {section.parameters.map((param) => {
-                                const currentValue = currentResults[param.id] ?? '';
-                                const ref = getEffectiveReference(param, patient);
-                                const evalRes = evaluateParameterValue(currentValue, param, patient);
-                                const isEmpty = currentValue === '';
-
-                                return (
-                                  <tr key={param.id} className="border-b border-slate-300 h-7 group hover:bg-slate-50 transition-colors">
-                                    <td className="px-2 py-0 text-[11px] font-semibold text-slate-800 border-r border-slate-300 align-middle">
-                                      {param.name}
-                                    </td>
-                                    <td className="px-2 py-0 text-[10px] font-mono text-slate-500 border-r border-slate-300 text-center align-middle bg-white">
-                                      {param.unit || '—'}
-                                    </td>
-                                    <td className="p-0 border-r border-slate-300 bg-white relative align-middle">
-                                      {param.type === 'select' ? (
-                                        <select
-                                          id={`input-${param.id}`}
-                                          value={currentValue}
-                                          onChange={(e) => handleFieldChange(param.id, e.target.value)}
-                                          className={`w-full h-full min-h-[27px] text-center px-1 text-[12px] font-bold text-slate-900 bg-transparent border-none outline-none focus:ring-1 focus:ring-blue-600 focus:bg-blue-50 cursor-pointer`}
-                                        >
-                                          <option value="">--</option>
-                                          {param.options?.map((opt) => (
-                                            <option key={opt} value={opt}>{opt}</option>
-                                          ))}
-                                        </select>
-                                      ) : param.type === 'textarea' ? (
-                                        <input
-                                          id={`input-${param.id}`}
-                                          type="text"
-                                          value={currentValue}
-                                          onChange={(e) => handleFieldChange(param.id, e.target.value)}
-                                          className={`w-full h-full min-h-[27px] px-2 text-[12px] font-medium text-slate-900 bg-transparent border-none outline-none focus:ring-1 focus:ring-blue-600 focus:bg-blue-50`}
-                                        />
-                                      ) : (
-                                        <input
-                                          id={`input-${param.id}`}
-                                          type="number"
-                                          step="any"
-                                          value={currentValue}
-                                          onChange={(e) => handleFieldChange(param.id, e.target.value)}
-                                          className={`w-full h-full min-h-[27px] text-right px-2 text-[12px] font-mono font-bold text-slate-900 bg-transparent border-none outline-none focus:ring-1 focus:ring-blue-600 focus:bg-blue-50`}
-                                        />
-                                      )}
-                                    </td>
-                                    <td className="px-2 py-0 text-[10px] text-slate-500 border-r border-slate-300 text-center align-middle bg-white">
-                                      {ref?.min !== undefined && ref?.max !== undefined
-                                        ? `${ref.min} – ${ref.max}`
-                                        : ref?.text || ref?.expected || '—'}
-                                    </td>
-                                    <td className={`px-1 py-0 text-[10px] font-bold text-center border-slate-300 align-middle ${
-                                      isEmpty 
-                                        ? 'text-slate-400 bg-white' 
-                                        : evalRes.label === 'Normal' 
-                                          ? 'text-[#15803D] bg-[#DCFCE7]'
-                                          : 'text-[#B91C1C] bg-[#FEE2E2]'
-                                    }`}>
-                                      {isEmpty ? 'Non dosé' : evalRes.label === 'Normal' ? 'Normal' : evalRes.label === 'Élevé' ? 'Élevé ▲' : evalRes.label === 'Critique' ? 'Critique ▲▲' : 'Bas ▼'}
-                                    </td>
-                                  </tr>
+                          {isNfs ? (
+                            <>
+                              <tr
+                                className="border-b border-slate-300"
+                                style={{ background: theme.bg }}
+                              >
+                                <td
+                                  colSpan={5}
+                                  className="px-2 py-1 text-[11px] font-extrabold uppercase"
+                                  style={{ color: theme.labelColor }}
+                                >
+                                  Numération
+                                </td>
+                              </tr>
+                              {NFS_PRINT_PARAM_IDS.slice(0, 8).map((modelId) => {
+                                const param = nfsParamsById.get(modelId);
+                                if (!param) return null;
+                                const sourceId = getNfsModelSourceId(modelId, nfsMode);
+                                return renderParameterRow(
+                                  examDef,
+                                  param,
+                                  sourceId,
+                                  getNfsPrintLabel(param),
+                                  theme
                                 );
                               })}
-                            </React.Fragment>
-                          ))}
+                              <tr
+                                className="border-b border-slate-300"
+                                style={{ background: theme.bg }}
+                              >
+                                <td
+                                  colSpan={5}
+                                  className="px-2 py-1 text-[11px] font-extrabold uppercase"
+                                  style={{ color: theme.labelColor }}
+                                >
+                                  Formule leucocytaire
+                                </td>
+                              </tr>
+                              {NFS_PRINT_PARAM_IDS.slice(8).map((modelId) => {
+                                const param = nfsParamsById.get(modelId);
+                                if (!param) return null;
+                                const sourceId = getNfsModelSourceId(modelId, nfsMode);
+                                return renderParameterRow(
+                                  examDef,
+                                  param,
+                                  sourceId,
+                                  getNfsPrintLabel(param),
+                                  theme
+                                );
+                              })}
+                            </>
+                          ) : (
+                            examDef.sections.map((section, sIdx) => (
+                              <React.Fragment key={sIdx}>
+                                {section.title && (
+                                  <tr
+                                    className="border-b border-slate-300"
+                                    style={{ background: theme.bg }}
+                                  >
+                                    <td
+                                      colSpan={5}
+                                      className="px-2 py-1 text-[11px] font-extrabold uppercase"
+                                      style={{ color: theme.labelColor }}
+                                    >
+                                      {section.title}
+                                    </td>
+                                  </tr>
+                                )}
+
+                                {section.parameters
+                                  .filter(
+                                    (param) =>
+                                      !param.legacy ||
+                                      hasReportValue(currentResults[param.id])
+                                  )
+                                  .map((param) =>
+                                    renderParameterRow(
+                                      examDef,
+                                      param,
+                                      param.id,
+                                      param.name,
+                                      theme
+                                    )
+                                  )}
+                              </React.Fragment>
+                            ))
+                          )}
                           
-                          {/* Observations */}
-                          <tr className="border-t border-slate-300 bg-[#FFFDF0]">
+                          {/* Observations — encadré neutre, teinté par l'examen */}
+                          <tr className="border-t border-slate-300 bg-[#F8FAFC]">
                             <td colSpan={5} className="p-0 align-top">
-                              <div className="flex items-center justify-between px-2 py-1 border-b border-[#FDE68A]">
-                                <span className="text-[10px] font-bold text-[#92400E] uppercase">Observations & Conclusion</span>
-                                {examDef.name.toLowerCase().includes('nfs') && (
+                              <div
+                                className="flex items-center justify-between px-2 py-1 border-b"
+                                style={{
+                                  background: theme.bg,
+                                  borderColor: theme.border,
+                                }}
+                              >
+                                <span
+                                  className="text-[10px] font-bold uppercase"
+                                  style={{ color: theme.labelColor }}
+                                >
+                                  Observations & Conclusion
+                                </span>
+                                {isNfs && (
                                   <button
                                     type="button"
                                     onClick={handleAutoInterpretNFS}
-                                    className="flex items-center gap-1 text-[10px] font-bold text-[#92400E] hover:text-[#78350F] cursor-pointer transition-colors"
+                                    className="flex items-center gap-1 text-[10px] font-bold hover:opacity-80 cursor-pointer transition-opacity"
+                                    style={{ color: theme.labelColor }}
                                   >
                                     <Sparkles className="w-3 h-3" /> Générer Auto
                                   </button>
@@ -627,14 +726,14 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                     <Stethoscope className="w-3.5 h-3.5 text-slate-400 mt-0.5" />
                     <span className="text-[12px] text-slate-700">
                       <span className="text-slate-500 text-[10px] uppercase block mb-0.5">Prescripteur</span>
-                      {patient.prescripteur || 'Consultation Externe'}
+                      {patient.prescripteur || '—'}
                     </span>
                   </div>
                   <div className="flex items-start gap-2">
                     <Building className="w-3.5 h-3.5 text-slate-400 mt-0.5" />
                     <span className="text-[12px] text-slate-700">
                       <span className="text-slate-500 text-[10px] uppercase block mb-0.5">Service</span>
-                      {patient.service || 'Dispensaire'}
+                      {patient.service || '—'}
                     </span>
                   </div>
                 </div>

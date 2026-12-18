@@ -119,7 +119,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
             {labName}
           </span>
           <span className="text-[10px] font-semibold text-[#6366F1] tracking-wider uppercase block">
-            Laboratoire Accrédité ISO 15189
+            Laboratoire de Biologie Médicale
           </span>
         </div>
       )}

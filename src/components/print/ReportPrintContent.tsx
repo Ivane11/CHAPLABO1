@@ -1,6 +1,7 @@
 import React from 'react';
 import { DossierReport, ExamDefinition, LabSettings, Patient } from '../../types';
 import { evaluateParameterValue, getEffectiveReference } from '../../utils/interpretation';
+import { getExamCommentText } from '../../utils/examComments';
 import { ElectrophoresisCurve } from '../saisie/ElectrophoresisCurve';
 
 interface ReportPrintContentProps {
@@ -87,22 +88,6 @@ export const ReportPrintContent: React.FC<ReportPrintContentProps> = ({
 
                 const isDensityField = param.id === 'GE_DENSITE';
                 const isResultField = param.id === 'GE_RESULTAT';
-                const isObsField = param.id === 'GE_OBS';
-
-                if (isObsField) {
-                  return (
-                    <tr key={param.id} style={{ backgroundColor: '#FAF5FF', borderBottom: '1px solid #E9D5FF', borderTop: '1px solid #E9D5FF' }}>
-                      <td colSpan={5} style={{ padding: '6px' }}>
-                        <div style={{ fontWeight: 'bold', color: '#3B0764', fontSize: '9px', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
-                          Observations Microscopiques & Confirmation :
-                        </div>
-                        <div style={{ color: '#581C87', fontWeight: 500, fontStyle: 'italic', fontSize: '9px' }}>
-                          {val || 'Examen direct négatif. Absence de trophozoïtes ni schizontes.'}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                }
 
                 return (
                   <tr key={param.id} style={{ borderBottom: '1px solid #F1F5F9', height: '18px' }}>
@@ -153,7 +138,7 @@ export const ReportPrintContent: React.FC<ReportPrintContentProps> = ({
         
         {/* 4. Commentaire (fond coloré léger) */}
         {(() => {
-          const examComment = dossier.resultats?.[`COMMENT_${examDef.id}`];
+          const examComment = getExamCommentText(dossier.resultats, examDef.id);
           if (examComment && String(examComment).trim() !== '') {
             return (
               <div style={{ padding: '4px 8px', backgroundColor: '#F8FAFC', borderLeft: `2px solid ${headerColor}`, marginTop: '2mm', boxSizing: 'border-box', maxWidth: '100%' }}>
@@ -253,7 +238,7 @@ export const ReportPrintContent: React.FC<ReportPrintContentProps> = ({
             </div>
           )}
           <div style={{ fontSize: '8px', color: '#059669', fontWeight: 'bold' }}>
-            Norme ISO 15189
+            Biologie Médicale
           </div>
           {show(dossier?.automateType) && (
             <div style={{ fontSize: '8px', color: '#6B7280', fontFamily: 'monospace' }}>
@@ -309,7 +294,7 @@ export const ReportPrintContent: React.FC<ReportPrintContentProps> = ({
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', maxWidth: '100%', boxSizing: 'border-box' }}>
           <div><span style={{ fontSize: '8px', color: '#94A3B8', fontWeight: 'bold', textTransform: 'uppercase' }}>PRESCIPTEUR :</span> <strong style={{ color: '#0F172A', fontSize: '9px' }}>{dossier.prescripteur}</strong></div>
-          <div><span style={{ fontSize: '8px', color: '#94A3B8', fontWeight: 'bold', textTransform: 'uppercase' }}>SERVICE :</span> <span style={{ color: '#1E293B', fontSize: '9px' }}>{dossier.service || patient.service || 'Dispensaire'}</span></div>
+          <div><span style={{ fontSize: '8px', color: '#94A3B8', fontWeight: 'bold', textTransform: 'uppercase' }}>SERVICE :</span> <span style={{ color: '#1E293B', fontSize: '9px' }}>{dossier.service || patient.service || '—'}</span></div>
           <div><span style={{ fontSize: '8px', color: '#94A3B8', fontWeight: 'bold', textTransform: 'uppercase' }}>PRÉLÈVEMENT LE :</span> <span style={{ fontFamily: 'monospace', color: '#1E293B', fontSize: '9px' }}>{dossier.date}</span></div>
           <div><span style={{ fontSize: '8px', color: '#94A3B8', fontWeight: 'bold', textTransform: 'uppercase' }}>ÉCHANTILLON :</span> <span style={{ color: '#1E293B', fontSize: '9px' }}>{dossier.sampleType}</span></div>
         </div>
@@ -371,7 +356,7 @@ export const ReportPrintContent: React.FC<ReportPrintContentProps> = ({
           color: '#6B7280',
         }}>
           <span>Édité le {date} à {heure}</span>
-          <span>Document conforme ISO 15189 · Ne pas modifier</span>
+          <span>Document de biologie médicale · Ne pas modifier</span>
         </div>
 
         <div style={{ textAlign: 'right' }}>
@@ -382,7 +367,7 @@ export const ReportPrintContent: React.FC<ReportPrintContentProps> = ({
             {dossier.biologisteValidateur || settings.labBiologist || 'Dr. Ivane B. Kouassi'}
           </div>
           <div style={{ fontSize: '8px', color: '#6B7280', marginTop: '1mm' }}>
-            Biologiste Médical — Validé électroniquement ✓
+            Biologiste Médical — Validation horodatée
           </div>
         </div>
       </footer>

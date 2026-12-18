@@ -23,9 +23,11 @@ export type MainNavTab =
   | 'dashboard'
   | 'patients'
   | 'exams'
+  | 'references'
   | 'packs'
   | 'reports'
   | 'anatomy'
+  | 'accounting'
   | 'admin';
 
 interface HeaderProps {
@@ -102,7 +104,7 @@ export const Header: React.FC<HeaderProps> = ({
   const viewMeta: Record<string, { title: string; subtitle: string }> = {
     home: {
       title: 'Centre Médical & Diagnostic',
-      subtitle: `${settings.labName} · Plateau Médical · Norme ISO 15189`,
+      subtitle: `${settings.labName} · Plateau Médical · Biologie Médicale`,
     },
     dashboard: {
       title: 'Rapports & Activité Clinique',
@@ -120,27 +122,35 @@ export const Header: React.FC<HeaderProps> = ({
       title: 'Catalogue des Analyses Médicales',
       subtitle: 'Nomenclature officielle, valeurs de référence et automates',
     },
+    references: {
+      title: 'Référentiel Biologique',
+      subtitle: 'Plages contextualisées, sources, versions et validation biologiste',
+    },
     packs: {
       title: 'Packs Prénatals & Bilans Métaboliques',
       subtitle: 'BPN Maternité, Cardio-Rénal, Pédiatrie et Protocoles Groupés',
     },
     reports: {
-      title: 'Validation & Certification Biologique',
-      subtitle: `${pendingValidationCount} dossiers en attente de visa médical ISO 15189`,
+      title: 'Validation Biologique',
+      subtitle: `${pendingValidationCount} dossiers en attente de visa du biologiste`,
     },
     anatomy: {
       title: 'Cartographie Biomédicale 3D',
       subtitle: 'Systèmes anatomiques, voies veineuses et surveillance des organes cibles',
     },
+    accounting: {
+      title: 'Comptabilité & Gestion',
+      subtitle: 'Recettes, ristournes, salaires et résultat — données locales',
+    },
     admin: {
       title: 'Configuration du Laboratoire',
-      subtitle: 'Coordonnées officielles, accréditations, automates et sauvegardes',
+      subtitle: 'Coordonnées officielles, automates et sauvegardes',
     },
   };
 
   const currentMeta = viewMeta[currentView] || {
     title: 'CHAPLAB Medical LIS',
-    subtitle: 'Plateforme Clinique & Analyses Médicales ISO 15189',
+    subtitle: 'Plateforme Clinique & Analyses Médicales',
   };
 
   // Nav pills in the sub-header (inspired by the reference screenshot's Overview, Revenue, Retention, etc.)

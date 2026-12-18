@@ -50,10 +50,10 @@ export const ValidationModal: React.FC<ValidationModalProps> = ({
             </div>
             <div>
               <h3 className="text-[18px] font-extrabold text-slate-900 tracking-tight font-sans">
-                Certification & Visa Biologique
+                Validation & Visa Biologique
               </h3>
               <p className="text-[12px] text-slate-500 mt-0.5">
-                Accréditation ISO 15189 · Bulletin N° <span className="font-mono font-bold text-[#6941C6]">{dossier.id}</span>
+                Bulletin N° <span className="font-mono font-bold text-[#6941C6]">{dossier.id}</span>
               </p>
             </div>
           </div>
@@ -121,7 +121,7 @@ export const ValidationModal: React.FC<ValidationModalProps> = ({
                 }`}
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Validé & Certifié</span>
+                <span>Validé & Verrouillé</span>
                 {(selectedStatus === 'VALIDE' || selectedStatus === 'IMPRIME') && <Lock className="w-3.5 h-3.5 ml-1" />}
               </button>
             </div>
@@ -161,7 +161,7 @@ export const ValidationModal: React.FC<ValidationModalProps> = ({
           {isAlreadyLocked ? (
             <span className="text-[12px] text-amber-700 font-bold flex items-center gap-1.5">
               <Lock className="w-4 h-4 text-amber-600" />
-              Ce rapport est déjà certifié.
+              Ce rapport est déjà validé.
             </span>
           ) : (
             <span className="text-[12px] text-slate-500 font-medium">
@@ -183,7 +183,7 @@ export const ValidationModal: React.FC<ValidationModalProps> = ({
               className="flex items-center gap-1.5 h-8 px-5 bg-blue-600 hover:bg-blue-700 text-white rounded-full text-[12px] font-bold shadow-sm transition-all cursor-pointer"
             >
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
-              <span>Certifier le Bulletin</span>
+              <span>Valider le Bulletin</span>
             </button>
           </div>
         </div>

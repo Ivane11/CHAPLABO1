@@ -34,7 +34,11 @@ export default defineConfig(() => {
           ]
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+          // Le bundle principal (application complète hors ligne) dépasse 2 Mio :
+          // relever la limite pour qu'il reste précaché par le service worker.
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          // mjs : worker pdf.js de l'aperçu ; ttf/pfb : polices PDF standard.
+          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff2,ttf,pfb}'],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

@@ -7,9 +7,11 @@ import { PatientsView } from './components/patients/PatientsView';
 import { PatientProfileView } from './components/patients/PatientProfileView';
 import { PacksView } from './components/packs/PacksView';
 import { ExamsCatalogView } from './components/exams/ExamsCatalogView';
+import { ReferenceCatalogView } from './components/references/ReferenceCatalogView';
 import { ReportsView } from './components/reports/ReportsView';
 import { AnatomyView } from './components/anatomy/AnatomyView';
 import { AdminView } from './components/admin/AdminView';
+import { AccountingView } from './components/accounting/AccountingView';
 import { NewDossierWizard } from './components/wizard/NewDossierWizard';
 import { NewPatientModal } from './components/patients/NewPatientModal';
 import { ValidationModal } from './components/reports/ValidationModal';
@@ -18,6 +20,9 @@ import { DossierDetailModal } from './components/dossiers/DossierDetailModal';
 import { LoginView } from './components/auth/LoginView';
 import { PwaUpdater } from './components/admin/PwaUpdater';
 import { StorageService } from './utils/storage';
+import { clearAppSession, loadAppSession, restoreView, saveAppSession } from './utils/appSession';
+import { db } from './utils/db';
+import { logAudit } from './database/sync';
 import { INITIAL_PRESCRIBERS } from './data/initialData';
 import { DossierReport, ExamDefinition, LabSettings, Patient, ReportStatus, Equipment } from './types';
 
@@ -29,13 +34,21 @@ export type ViewMode =
   | 'patient_profile'
   | 'packs'
   | 'exams'
+  | 'references'
   | 'reports'
   | 'anatomy'
+  | 'accounting'
   | 'admin';
 
 export function App() {
   // Navigation View State
-  const [currentView, setCurrentView] = useState<ViewMode>('home');
+  // Session locale restaurée au chargement (actualisation de page ou
+  // redémarrage du navigateur) : on ne déconnecte que sur « Déconnexion ».
+  const [initialSession] = useState(() => loadAppSession());
+  const [hasSession, setHasSession] = useState<boolean>(() => Boolean(initialSession));
+  const [currentView, setCurrentView] = useState<ViewMode>(() =>
+    initialSession ? (restoreView(initialSession.lastView) as ViewMode) : 'home'
+  );
 
   // Persistence State
   const [isDbLoaded, setIsDbLoaded] = useState(false);
@@ -83,7 +96,11 @@ export function App() {
       setSettings(s);
       setEquipments(e);
       if (p.length > 0) setSelectedPatientId(p[0].id);
-      
+
+      // Initialise le miroir relationnel 3.0 et charge le référentiel validé
+      // avant le premier rendu, pour que l'interprétation soit cohérente.
+      await StorageService.syncModel();
+
       setIsDbLoaded(true);
     }
     initDB();
@@ -106,6 +123,25 @@ export function App() {
     if (isDbLoaded) StorageService.saveSettings(settings);
   }, [settings, isDbLoaded]);
 
+  // Chaque changement de vue repart du haut du contenu. Sous 1024 px, la
+  // barre latérale verticale est au-dessus du contenu : on amène directement
+  // le contenu à l'écran pour que le clic sur un module soit visible.
+  useEffect(() => {
+    const contentColumn = document.querySelector('main')?.parentElement;
+    if (window.matchMedia('(max-width: 1023px)').matches && contentColumn) {
+      contentColumn.scrollIntoView({ block: 'start' });
+    } else {
+      window.scrollTo(0, 0);
+    }
+    contentColumn?.scrollTo(0, 0);
+  }, [currentView, isDbLoaded]);
+
+  // Tant que la session est active, mémorise la vue en cours pour la
+  // rouvrir telle quelle après une actualisation de la page.
+  useEffect(() => {
+    if (hasSession) saveAppSession(currentView);
+  }, [currentView, hasSession]);
+
   // Handlers for Patients
   const handleSelectPatient = (patientId: string) => {
     setSelectedPatientId(patientId);
@@ -115,13 +151,37 @@ export function App() {
   const handleSaveNewPatient = (newPatient: Patient) => {
     setPatients((prev) => [newPatient, ...prev]);
     setSelectedPatientId(newPatient.id);
+    void logAudit(db, 'PATIENT_CREATED', 'patient', newPatient.id, 'technician', {
+      nom: newPatient.nom,
+      prenom: newPatient.prenom,
+    });
   };
 
   const handleDeletePatient = (patientId: string) => {
+    const patientDossiers = dossiers.filter((d) => d.patientId === patientId);
+    const patient = patients.find((p) => p.id === patientId);
+    const patientName = patient ? `${patient.nom} ${patient.prenom}` : patientId;
+    const dossierCount = patientDossiers.length;
+
+    const confirmMsg =
+      dossierCount > 0
+        ? `Supprimer le patient "${patientName}" et ses ${dossierCount} dossier(s) biologique(s) ?
+
+Cette action est irréversible. Tout l'historique médical associé sera définitivement perdu.`
+        : `Supprimer le patient "${patientName}" ?
+
+Aucun dossier associé. Cette action est irréversible.`;
+
+    if (!window.confirm(confirmMsg)) return;
+
     setPatients((prev) => prev.filter((p) => p.id !== patientId));
     setDossiers((prev) => prev.filter((d) => d.patientId !== patientId));
+    void logAudit(db, 'PATIENT_DELETED', 'patient', patientId, 'technician', {
+      dossiersDeleted: dossierCount,
+    });
     if (selectedPatientId === patientId) {
-      setSelectedPatientId(patients[0]?.id || '');
+      const remaining = patients.filter((p) => p.id !== patientId);
+      setSelectedPatientId(remaining[0]?.id || '');
     }
   };
 
@@ -145,6 +205,12 @@ export function App() {
     setSelectedPatientId(newDossier.patientId);
     setCurrentView('patient_profile'); // Ensure we see the dossier!
 
+    void logAudit(db, 'DOSSIER_CREATED', 'dossier', newDossier.id, 'technician', {
+      patientId: newDossier.patientId,
+      exams: newDossier.examensInclus,
+      statut: newDossier.statut,
+    });
+
     if (shouldPrint) {
       setPrintingDossier(newDossier);
       setPrintLayoutMode('OFFICIAL_A4');
@@ -154,6 +220,10 @@ export function App() {
 
   const handleUpdateDossier = (updatedDossier: DossierReport) => {
     setDossiers(prev => prev.map(d => d.id === updatedDossier.id ? updatedDossier : d));
+    void logAudit(db, 'DOSSIER_UPDATED', 'dossier', updatedDossier.id, 'technician', {
+      statut: updatedDossier.statut,
+      exams: updatedDossier.examensInclus,
+    });
   };
 
   const handleUpdateDossierResults = (
@@ -201,6 +271,11 @@ export function App() {
         return d;
       })
     );
+
+    void logAudit(db, 'DOSSIER_VALIDATED', 'dossier', dossierId, biologistName, {
+      statut: newStatus,
+      observations,
+    });
   };
 
   // Print Handlers
@@ -245,15 +320,18 @@ export function App() {
   };
 
   const handleImportBackup = async (jsonStr: string): Promise<boolean> => {
-    const success = await StorageService.importDatabaseBackup(jsonStr);
-    if (success) {
+    const result = await StorageService.importDatabaseBackup(jsonStr);
+    if (result.success) {
       setPatients(await StorageService.getPatients());
       setDossiers(await StorageService.getDossiers());
       setCatalog(await StorageService.getCatalog());
       setSettings(await StorageService.getSettings());
       setEquipments(await StorageService.getEquipments());
+    } else if (result.errors.length > 0) {
+      // Remonter les erreurs de validation à l'interface
+      console.warn('Import refusé :', result.errors);
     }
-    return success;
+    return result.success;
   };
 
   const handleFactoryReset = async () => {
@@ -271,6 +349,18 @@ export function App() {
     if (window.confirm('Supprimer tous les dossiers avec le statut Brouillon ?')) {
       setDossiers((prev) => prev.filter((d) => d.statut !== 'BROUILLON'));
     }
+  };
+
+  const handleLogin = () => {
+    setHasSession(true);
+    saveAppSession('dashboard');
+    setCurrentView('dashboard');
+  };
+
+  const handleLogout = () => {
+    clearAppSession();
+    setHasSession(false);
+    setCurrentView('home');
   };
 
   // Resolved context entities
@@ -310,7 +400,7 @@ export function App() {
               onNavigate={(view) => setCurrentView(view as ViewMode)}
               onOpenNewDossier={() => handleOpenWizard()}
               onOpenNewPatient={() => setIsNewPatientModalOpen(true)}
-              onOpenLogin={() => setCurrentView('login')}
+              onOpenLogin={() => setCurrentView(hasSession ? 'dashboard' : 'login')}
               patientsCount={patients.length}
               dossiersCount={dossiers.length}
               pendingCount={pendingValidationCount}
@@ -319,7 +409,7 @@ export function App() {
         </div>
       ) : currentView === 'login' ? (
         <LoginView 
-          onLogin={() => setCurrentView('dashboard')}
+          onLogin={handleLogin}
           onBack={() => setCurrentView('home')}
         />
       ) : (
@@ -334,6 +424,7 @@ export function App() {
           pendingValidationCount={pendingValidationCount}
           onOpenNewDossier={() => handleOpenWizard()}
           settings={settings}
+          onLogout={handleLogout}
         />
 
         {/* Main Content Area */}
@@ -350,8 +441,17 @@ export function App() {
               onOpenNewPatient={() => setIsNewPatientModalOpen(true)}
               onOpenNewDossier={() => handleOpenWizard()}
               onQuickPrint={() => {
-                const firstValid = dossiers.find((d) => d.statut === 'VALIDE') || dossiers[0];
-                if (firstValid) handlePrintReport(firstValid);
+                // Impression rapide : cibler le dossier le plus récent du patient actif
+                const activeDossiers = dossiers
+                  .filter((d) => d.patientId === selectedPatientId)
+                  .sort((a, b) => b.date.localeCompare(a.date));
+                const target = activeDossiers[0];
+                if (target) {
+                  handlePrintReport(target);
+                } else if (dossiers.length > 0) {
+                  // Fallback : dernier dossier global si aucun patient actif
+                  handlePrintReport(dossiers[0]);
+                }
               }}
               pendingValidationCount={pendingValidationCount}
             />
@@ -420,6 +520,11 @@ export function App() {
               />
             )}
 
+            {/* BIOLOGICAL REFERENCE CATALOG */}
+            {currentView === 'references' && (
+              <ReferenceCatalogView catalog={catalog} settings={settings} />
+            )}
+
             {/* REPORTS MANAGEMENT VIEW */}
             {currentView === 'reports' && (
               <ReportsView
@@ -446,6 +551,15 @@ export function App() {
               />
             )}
 
+            {/* COMPTABILITÉ */}
+            {currentView === 'accounting' && (
+              <AccountingView
+                dossiers={dossiers}
+                catalog={catalog}
+                settings={settings}
+              />
+            )}
+
             {/* ADMINISTRATION VIEW */}
             {currentView === 'admin' && (
               <AdminView
@@ -466,19 +580,22 @@ export function App() {
       </div>
 
       {/* NEW DOSSIER 3-STEP WIZARD MODAL */}
-      <NewDossierWizard
-        isOpen={isWizardOpen}
-        onClose={() => setIsWizardOpen(false)}
-        patients={patients}
-        existingDossiers={dossiers}
-        catalog={catalog}
-        prescribers={INITIAL_PRESCRIBERS}
-        initialPatientId={wizardPatientId}
-        initialPackId={wizardPackId}
-        editDossier={editingDossier}
-        onCreateDossier={handleCreateDossier}
-        onUpdateDossier={handleUpdateDossier}
-      />
+      {isWizardOpen && (
+        <NewDossierWizard
+          key={editingDossier?.id ?? `new-${wizardPatientId ?? 'dossier'}`}
+          isOpen={isWizardOpen}
+          onClose={() => setIsWizardOpen(false)}
+          patients={patients}
+          existingDossiers={dossiers}
+          catalog={catalog}
+          prescribers={INITIAL_PRESCRIBERS}
+          initialPatientId={wizardPatientId}
+          initialPackId={wizardPackId}
+          editDossier={editingDossier}
+          onCreateDossier={handleCreateDossier}
+          onUpdateDossier={handleUpdateDossier}
+        />
+      )}
 
       {/* NEW PATIENT MODAL */}
       <NewPatientModal
@@ -489,7 +606,7 @@ export function App() {
         onSavePatient={handleSaveNewPatient}
       />
 
-      {/* VALIDATION & CERTIFICATION MODAL */}
+      {/* VALIDATION MODAL */}
       <ValidationModal
         isOpen={isValidationModalOpen}
         onClose={() => setIsValidationModalOpen(false)}
@@ -508,6 +625,12 @@ export function App() {
           patient={printingPatient}
           catalog={catalog}
           settings={settings}
+          initialMode={
+            printLayoutMode === 'ISO_DOUBLE_A5' ||
+            printingDossier.printFormatDefault === 'DOUBLE_A5'
+              ? 'FICHES_A5'
+              : 'A4'
+          }
         />
       )}
 

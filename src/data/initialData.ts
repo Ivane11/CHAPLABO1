@@ -19,58 +19,16 @@ export const DEFAULT_LAB_SETTINGS: LabSettings = {
   labBiologist: 'Dr. Ivane B. Kouassi — Pharmacien Biologiste Médical (CES Hématologie & Sérologie)',
   logoUrl: '',
   signatureUrl: '',
+  reportHeaderTitle: "Compte rendu d'analyses de biologie médicale",
+  reportHeaderTagline: 'Biologie Médicale',
+  reportFooterNote: 'Document confidentiel · Ne pas modifier',
+  reportFooterLegal: '',
 };
 
-export const INITIAL_PRESCRIBERS: Prescriber[] = [
-  { id: 'PR-01', nom: 'Dr. Amadou Fall', titre: 'Médecin Généraliste', service: 'Consultation Externe', dossiersCount: 14 },
-  { id: 'PR-02', nom: 'IDE Camara', titre: 'Infirmier Diplômé d’État', service: 'Dispensaire Urbain', dossiersCount: 28 },
-  { id: 'PR-03', nom: 'Dr. Diallo Sylvie', titre: 'Gynécologue Obstétricienne', service: 'Maternité & PMI', dossiersCount: 42 },
-  { id: 'PR-04', nom: 'Dr. Yao Kouamé', titre: 'Pédiatre', service: 'Pédiatrie Néonatale', dossiersCount: 19 },
-  { id: 'PR-05', nom: 'Dr. Kone Bakary', titre: 'Cardiologue', service: 'Médecine Interne', dossiersCount: 11 },
-];
+export const INITIAL_PRESCRIBERS: Prescriber[] = [];
 
-export const INITIAL_EQUIPMENTS: Equipment[] = [
-  {
-    id: 'EQ-01',
-    nom: 'Mindray BC-30s',
-    type: 'Automate d’Hématologie Numération 3-Part Diff',
-    technique: 'Impédance volumétrique & photométrie sans cyanure',
-    echantillon: 'Sang total EDTA (tube violet)',
-    status: 'ONLINE',
-    assignedExams: ['EXM-NFS'],
-    lastSync: 'Il y a 3 minutes',
-  },
-  {
-    id: 'EQ-02',
-    nom: 'Sysmex XN-L 550',
-    type: 'Automate d’Hématologie 5-Part Diff & Réticulocytes',
-    technique: 'Cytométrie en flux par fluorescence',
-    echantillon: 'Sang total EDTA',
-    status: 'ONLINE',
-    assignedExams: ['EXM-NFS'],
-    lastSync: 'Il y a 12 minutes',
-  },
-  {
-    id: 'EQ-03',
-    nom: 'Selectra ProM Clinical Chemistry',
-    type: 'Automate de Biochimie Clinique',
-    technique: 'Spectrophotométrie enzymatique et cinétique UV',
-    echantillon: 'Sérum / Plasma hépariné (tube sec/vert)',
-    status: 'ONLINE',
-    assignedExams: ['EXM-BIO-GLYCEMIE', 'EXM-BIO-RENAL', 'EXM-BIO-LIPIDIQUE', 'EXM-BIO-HEPATIQUE', 'EXM-IONOGRAMME'],
-    lastSync: 'Il y a 5 minutes',
-  },
-  {
-    id: 'EQ-04',
-    nom: 'Interlab G26 / Sebia Densitometer',
-    type: 'Chambre d’Électrophorèse Automatisée',
-    technique: 'Électrophorèse sur acétate de cellulose tampon alcalin pH 8.6',
-    echantillon: 'Hémolysat sur sang total EDTA',
-    status: 'STANDBY',
-    assignedExams: ['EXM-ELECTRO-HB'],
-    lastSync: 'Aujourd’hui 08:30',
-  },
-];
+// Aucune donnée fictive : les automates sont déclarés par le laboratoire.
+export const INITIAL_EQUIPMENTS: Equipment[] = [];
 
 export const EXAM_CATALOG: ExamDefinition[] = [
   {
@@ -83,6 +41,10 @@ export const EXAM_CATALOG: ExamDefinition[] = [
     sampleTypeDefault: 'Sang total EDTA',
     price: 3500,
     active: true,
+    // Plages NFS alignées sur le modèle de compte rendu du laboratoire
+    // (capture du 15/11/2026). Les lignes universelles — plaquettes,
+    // granulocytes, lymphocytes, monocytes — sont communes aux trois
+    // colonnes d'âge, comme sur le modèle papier.
     sections: [
       {
         title: 'Numération Globale',
@@ -93,9 +55,8 @@ export const EXAM_CATALOG: ExamDefinition[] = [
             unit: 'G/L',
             type: 'number',
             ageReferences: [
-              { minAge: 0, maxAge: 2, min: 6.0, max: 17.5 },
-              { minAge: 2, maxAge: 12, min: 5.0, max: 15.0 },
-              { minAge: 12, maxAge: 18, min: 4.5, max: 13.0 },
+              { minAge: 0, maxAge: 2, min: 10.0, max: 25.0 },
+              { minAge: 2, maxAge: 18, min: 4.5, max: 13.5 },
               { minAge: 18, min: 4.0, max: 10.0 },
             ],
           },
@@ -105,12 +66,13 @@ export const EXAM_CATALOG: ExamDefinition[] = [
             unit: 'T/L',
             type: 'number',
             ageReferences: [
-              { minAge: 0, maxAge: 2, min: 3.8, max: 5.5 },
-              { minAge: 2, maxAge: 12, min: 4.0, max: 5.2 },
-              { minAge: 12, maxAge: 18, sex: 'M', min: 4.5, max: 5.5 },
-              { minAge: 12, maxAge: 18, sex: 'F', min: 4.2, max: 5.2 },
-              { minAge: 18, sex: 'M', min: 4.5, max: 5.9 },
-              { minAge: 18, sex: 'F', min: 4.0, max: 5.2 },
+              { minAge: 0, maxAge: 2, min: 5.0, max: 6.2 },
+              { minAge: 2, maxAge: 18, min: 3.6, max: 5.0 },
+              // Le modèle ne distingue pas les sexes : les deux plages
+              // adultes portent la même valeur, pour rester compatible avec
+              // le référentiel gouverné.
+              { minAge: 18, sex: 'M', min: 4.0, max: 6.0 },
+              { minAge: 18, sex: 'F', min: 4.0, max: 6.0 },
             ],
           },
           {
@@ -119,15 +81,12 @@ export const EXAM_CATALOG: ExamDefinition[] = [
             unit: 'g/dL',
             type: 'number',
             ageReferences: [
-              { minAge: 0, maxAge: 2, min: 10.5, max: 13.5 },
-              { minAge: 2, maxAge: 6, min: 11.5, max: 13.5 },
-              { minAge: 6, maxAge: 12, min: 11.5, max: 15.5 },
-              { minAge: 12, maxAge: 18, sex: 'M', min: 13.0, max: 16.0 },
-              { minAge: 12, maxAge: 18, sex: 'F', min: 12.0, max: 15.0 },
-              { minAge: 18, maxAge: 65, sex: 'M', min: 13.0, max: 17.0 },
-              { minAge: 18, maxAge: 65, sex: 'F', min: 12.0, max: 16.0 },
-              { minAge: 65, sex: 'M', min: 12.5, max: 16.5 },
-              { minAge: 65, sex: 'F', min: 12.0, max: 16.0 },
+              { minAge: 0, maxAge: 2, min: 14.0, max: 20.0 },
+              { minAge: 2, maxAge: 18, min: 12.0, max: 16.0 },
+              { minAge: 18, maxAge: 65, sex: 'M', min: 12.0, max: 18.0 },
+              { minAge: 18, maxAge: 65, sex: 'F', min: 12.0, max: 18.0 },
+              { minAge: 65, sex: 'M', min: 12.0, max: 18.0 },
+              { minAge: 65, sex: 'F', min: 12.0, max: 18.0 },
             ],
           },
           {
@@ -135,13 +94,12 @@ export const EXAM_CATALOG: ExamDefinition[] = [
             name: 'Hématocrite (HCT)',
             unit: '%',
             type: 'number',
+            automateCalculated: true,
             ageReferences: [
-              { minAge: 0, maxAge: 2, min: 33, max: 41 },
-              { minAge: 2, maxAge: 12, min: 34, max: 42 },
-              { minAge: 12, maxAge: 18, sex: 'M', min: 37, max: 49 },
-              { minAge: 12, maxAge: 18, sex: 'F', min: 36, max: 46 },
-              { minAge: 18, sex: 'M', min: 40, max: 52 },
-              { minAge: 18, sex: 'F', min: 36, max: 48 },
+              { minAge: 0, maxAge: 2, min: 40, max: 58 },
+              { minAge: 2, maxAge: 18, min: 37, max: 47 },
+              { minAge: 18, sex: 'M', min: 35, max: 60 },
+              { minAge: 18, sex: 'F', min: 35, max: 60 },
             ],
           },
           {
@@ -150,9 +108,9 @@ export const EXAM_CATALOG: ExamDefinition[] = [
             unit: 'fL',
             type: 'number',
             ageReferences: [
-              { minAge: 0, maxAge: 2, min: 70, max: 86 },
-              { minAge: 2, maxAge: 12, min: 75, max: 87 },
-              { minAge: 12, min: 80, max: 98 },
+              { minAge: 0, maxAge: 2, min: 95, max: 100 },
+              { minAge: 2, maxAge: 18, min: 83, max: 95 },
+              { minAge: 18, min: 83, max: 99.3 },
             ],
           },
           {
@@ -160,9 +118,10 @@ export const EXAM_CATALOG: ExamDefinition[] = [
             name: 'TCMH (MCH)',
             unit: 'pg',
             type: 'number',
+            automateCalculated: true,
             ageReferences: [
-              { minAge: 0, maxAge: 2, min: 24, max: 30 },
-              { minAge: 2, min: 27, max: 33 },
+              { minAge: 0, maxAge: 18, min: 27, max: 33 },
+              { minAge: 18, min: 27, max: 31 },
             ],
           },
           {
@@ -170,23 +129,43 @@ export const EXAM_CATALOG: ExamDefinition[] = [
             name: 'CCMH (MCHC)',
             unit: 'g/dL',
             type: 'number',
-            ageReferences: [{ minAge: 0, min: 32, max: 36 }],
+            automateCalculated: true,
+            ageReferences: [
+              { minAge: 0, maxAge: 18, min: 32, max: 36 },
+              { minAge: 18, min: 33, max: 35 },
+            ],
+          },
+          {
+            id: 'NFS_RDW',
+            name: 'IDR / RDW-CV',
+            unit: '%',
+            type: 'number',
+            automateCalculated: true,
+            // Référence à valider par le biologiste : aucune plage inventée.
           },
           {
             id: 'NFS_PLT',
             name: 'Plaquettes (PLT)',
             unit: 'G/L',
             type: 'number',
-            ageReferences: [
-              { minAge: 0, min: 150, max: 450 },
-              { minAge: 18, min: 150, max: 400 },
-            ],
+            // Le modèle papier donne une seule plage, tous âges confondus.
+            reference: { min: 150, max: 400 },
+          },
+          {
+            id: 'NFS_PDW',
+            name: 'IDP / PDW',
+            unit: '%',
+            type: 'number',
+            automateCalculated: true,
+            // Référence à valider par le biologiste : aucune plage inventée.
           },
           {
             id: 'NFS_MPV',
             name: 'VPM (MPV)',
             unit: 'fL',
             type: 'number',
+            automateCalculated: true,
+            legacy: true,
             reference: { min: 7, max: 11 },
           },
         ],
@@ -195,36 +174,119 @@ export const EXAM_CATALOG: ExamDefinition[] = [
         title: 'Formule Leucocytaire',
         parameters: [
           {
+            id: 'NFS_NEUT_PCT',
+            name: 'Neutrophiles (NEUT%)',
+            unit: '%',
+            type: 'number',
+            // Référence à valider par le biologiste : aucune plage inventée.
+          },
+          {
+            id: 'NFS_NEUT_ABS',
+            name: 'Neutrophiles absolus (NEUT#)',
+            unit: 'G/L',
+            type: 'number',
+            calculated: true,
+            calculatedFrom: ['NFS_NEUT_PCT', 'NFS_WBC'],
+          },
+          {
             id: 'NFS_LYM_PCT',
             name: 'Lymphocytes (LYM%)',
             unit: '%',
             type: 'number',
-            ageReferences: [
-              { minAge: 0, maxAge: 2, min: 40, max: 70 },
-              { minAge: 2, maxAge: 12, min: 30, max: 60 },
-              { minAge: 12, min: 20, max: 45 },
-            ],
+            // Plage universelle du modèle papier.
+            reference: { min: 20.5, max: 51.1 },
+          },
+          {
+            id: 'NFS_LYM_ABS',
+            name: 'Lymphocytes absolus (LYM#)',
+            unit: 'G/L',
+            type: 'number',
+            calculated: true,
+            calculatedFrom: ['NFS_LYM_PCT', 'NFS_WBC'],
+          },
+          {
+            id: 'NFS_MONO_PCT',
+            name: 'Monocytes (MONO%)',
+            unit: '%',
+            type: 'number',
+            // Plage universelle du modèle papier.
+            reference: { min: 1.7, max: 9.3 },
+          },
+          {
+            id: 'NFS_MONO_ABS',
+            name: 'Monocytes absolus (MONO#)',
+            unit: 'G/L',
+            type: 'number',
+            calculated: true,
+            calculatedFrom: ['NFS_MONO_PCT', 'NFS_WBC'],
+          },
+          {
+            id: 'NFS_EOS_PCT',
+            name: 'Éosinophiles (EOS%)',
+            unit: '%',
+            type: 'number',
+            // Référence à valider par le biologiste.
+          },
+          {
+            id: 'NFS_EOS_ABS',
+            name: 'Éosinophiles absolus (EOS#)',
+            unit: 'G/L',
+            type: 'number',
+            calculated: true,
+            calculatedFrom: ['NFS_EOS_PCT', 'NFS_WBC'],
+          },
+          {
+            id: 'NFS_BASO_PCT',
+            name: 'Basophiles (BASO%)',
+            unit: '%',
+            type: 'number',
+            // Référence à valider par le biologiste.
+          },
+          {
+            id: 'NFS_BASO_ABS',
+            name: 'Basophiles absolus (BASO#)',
+            unit: 'G/L',
+            type: 'number',
+            calculated: true,
+            calculatedFrom: ['NFS_BASO_PCT', 'NFS_WBC'],
           },
           {
             id: 'NFS_MID_PCT',
-            name: 'Cellules MID (MID%)',
+            name: 'Cellules MID (MID%) — formule 3-part',
             unit: '%',
             type: 'number',
+            legacy: true,
             ageReferences: [
               { minAge: 0, min: 2, max: 15 },
               { minAge: 18, min: 2, max: 12 },
             ],
           },
           {
+            id: 'NFS_MID_ABS',
+            name: 'Cellules MID absolues (MID#)',
+            unit: 'G/L',
+            type: 'number',
+            calculated: true,
+            calculatedFrom: ['NFS_MID_PCT', 'NFS_WBC'],
+            legacy: true,
+          },
+          {
             id: 'NFS_GRA_PCT',
-            name: 'Granulocytes (GRA%)',
+            name: 'Granulocytes (GRA%) — formule 3-part',
             unit: '%',
             type: 'number',
-            ageReferences: [
-              { minAge: 0, maxAge: 2, min: 20, max: 45 },
-              { minAge: 2, maxAge: 12, min: 30, max: 55 },
-              { minAge: 12, min: 40, max: 75 },
-            ],
+            legacy: true,
+            // Plage universelle du modèle papier.
+            reference: { min: 42.2, max: 75.2 },
+          },
+          {
+            id: 'NFS_GRA_ABS',
+            name: 'Granulocytes absolus (GRA#)',
+            unit: 'G/L',
+            type: 'number',
+            calculated: true,
+            calculatedFrom: ['NFS_GRA_PCT', 'NFS_WBC'],
+            legacy: true,
           },
         ],
       },
@@ -285,11 +347,6 @@ export const EXAM_CATALOG: ExamDefinition[] = [
             type: 'number',
             reference: { min: 0, max: 0, text: '0 (Négatif)' },
             highlightColor: 'text-purple-700 font-bold',
-          },
-          {
-            id: 'GE_OBS',
-            name: 'Observations Microscopiques & Cytologie',
-            type: 'textarea',
           },
         ],
       },
@@ -708,15 +765,16 @@ export const EXAM_CATALOG: ExamDefinition[] = [
     id: 'EXM-SERO-WIDAL',
     code: 'WIDAL',
     category: 'Sérologie',
-    name: 'Sérologie Widal & Felix',
-    shortName: 'Widal-Felix',
-    description: 'Sérologie de la fièvre typhoïde et paratyphoïde',
+    name: 'Sérologie de Widal (TO / TH / AO / AH / BO / BH)',
+    shortName: 'Widal',
+    description:
+      'Sérologie de Widal — réactions TO, TH, AO, AH, BO et BH. Les réactions non renseignées restent visibles sur le compte rendu sous forme de tirets.',
     sampleTypeDefault: 'Sérum',
     price: 5000,
     active: true,
     sections: [
       {
-        title: 'Widal (Salmonelles) — Dilutions',
+        title: 'Widal — réactions TO, TH, AO, AH, BO et BH',
         parameters: [
           {
             id: 'WIDAL_TO',
@@ -817,13 +875,14 @@ export const EXAM_CATALOG: ExamDefinition[] = [
         ],
       },
       {
-        title: 'Felix (Rickettsioses) — Dilutions',
+        title: 'Felix (historique) — antigènes Proteus',
         parameters: [
           {
             id: 'FELIX_OX19',
             name: 'Proteus OX19',
             unit: '—',
             type: 'select',
+            legacy: true,
             options: [
               'Négatif',
               '1/80 (douteux)',
@@ -840,6 +899,7 @@ export const EXAM_CATALOG: ExamDefinition[] = [
             name: 'Proteus OX2',
             unit: '—',
             type: 'select',
+            legacy: true,
             options: [
               'Négatif',
               '1/80 (douteux)',
@@ -856,6 +916,7 @@ export const EXAM_CATALOG: ExamDefinition[] = [
             name: 'Proteus OXK',
             unit: '—',
             type: 'select',
+            legacy: true,
             options: [
               'Négatif',
               '1/80 (douteux)',

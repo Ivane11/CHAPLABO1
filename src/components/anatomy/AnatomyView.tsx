@@ -73,7 +73,7 @@ export const AnatomyView: React.FC<AnatomyViewProps> = ({
                 Console Biomédicale & Cartographie des Organes Cibles
               </h2>
               <span className="text-[10px] font-bold text-orange-700 bg-orange-100/70 border border-orange-200 px-2 py-0.5 rounded-full uppercase">
-                ISO 15189
+                LIS
               </span>
             </div>
             <p className="text-xs text-slate-500 font-medium">
@@ -136,10 +136,10 @@ export const AnatomyView: React.FC<AnatomyViewProps> = ({
                 <span>PROTOCOLE</span>
               </div>
               <div className="text-[11px] font-semibold text-slate-400 mt-2">
-                ACCRÉDITÉ LIS
+                LIS
               </div>
               <div className="text-xs font-extrabold text-slate-900 mt-0.5 truncate">
-                ISO 15189 Traçabilité
+                Traçabilité des examens
               </div>
             </div>
           </div>
@@ -377,10 +377,10 @@ export const AnatomyView: React.FC<AnatomyViewProps> = ({
             {/* Clinical Diagnosis Line */}
             <div className="pt-3 border-t border-slate-100">
               <div className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
-                Conclusion Biomédicale Certifiée :
+                Conclusion Biomédicale :
               </div>
               <p className="text-xs font-bold text-slate-800 mt-1 leading-snug">
-                <span className="text-orange-600 font-extrabold mr-1">[BIO-ISO]</span>
+                <span className="text-orange-600 font-extrabold mr-1">[BIO]</span>
                 {latestDossier?.observations || (latestDossier ? 'Bilan biologique conforme · Absence d’anomalie critique immédiate.' : 'Aucune donnée.')}
               </p>
             </div>
@@ -405,7 +405,7 @@ export const AnatomyView: React.FC<AnatomyViewProps> = ({
                   Validé par
                 </div>
                 <div className="text-xs font-extrabold text-emerald-600">
-                  {latestDossier?.biologisteValidateur || (latestDossier ? 'Dr. Kouassi' : 'N/A')}
+                  {latestDossier?.biologisteValidateur || (latestDossier ? 'En attente' : '—')}
                 </div>
               </div>
             </div>
@@ -526,7 +526,7 @@ export const AnatomyView: React.FC<AnatomyViewProps> = ({
             >
               <div className="flex items-center gap-2.5 text-xs font-bold text-slate-900 group-hover:text-sky-600">
                 <Sliders className="w-4 h-4 text-sky-500" />
-                <span>Fiche Traçabilité Méthodes (ISO 15189)</span>
+                <span>Fiche Traçabilité Méthodes</span>
               </div>
               <span className="bg-blue-600 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-lg">
                 DOUBLE A5

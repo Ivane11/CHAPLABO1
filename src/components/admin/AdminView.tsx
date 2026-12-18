@@ -300,6 +300,71 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 />
               </div>
 
+              {/* ─────── EN-TÊTE & PIED DE PAGE ─────── */}
+              <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/60 space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    En-tête & pied de page du bulletin
+                  </label>
+                  <p className="text-[10px] text-slate-400 mt-1">
+                    Ces textes sont repris à l'identique sur les comptes rendus A4, A5 et les fiches A5 2-up.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Titre du compte rendu
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.reportHeaderTitle ?? ''}
+                    onChange={(e) => handleInputChange('reportHeaderTitle', e.target.value)}
+                    placeholder="Compte rendu d'analyses de biologie médicale"
+                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Mention d'en-tête
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.reportHeaderTagline ?? ''}
+                      onChange={(e) => handleInputChange('reportHeaderTagline', e.target.value)}
+                      placeholder="Biologie Médicale"
+                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Note de pied de page
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.reportFooterNote ?? ''}
+                      onChange={(e) => handleInputChange('reportFooterNote', e.target.value)}
+                      placeholder="Document confidentiel · Ne pas modifier"
+                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Mention légale complémentaire (facultative)
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.reportFooterLegal ?? ''}
+                    onChange={(e) => handleInputChange('reportFooterLegal', e.target.value)}
+                    placeholder="Ex. Laboratoire agréé — Assurance qualité interne et externe"
+                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+
               {/* ─────── LOGO DU LABORATOIRE ─────── */}
               <div className="border border-dashed border-slate-300 rounded-xl p-4 bg-slate-50/60">
                 <label className="block text-xs font-bold text-slate-700 mb-2 uppercase tracking-wider">
@@ -398,7 +463,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                 <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between text-[9px] text-slate-400 font-mono">
                   <span>Agrément : {formData.labAgrement || 'AGR-2026'}</span>
-                  <span>Certification ISO 15189</span>
+                  <span>{formData.reportHeaderTagline || 'Biologie Médicale'}</span>
                 </div>
               </div>
             </div>
@@ -419,7 +484,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   {formData.labBiologist}
                 </div>
                 <div className="text-[9px] text-slate-400 font-mono">
-                  Horodatage cryptographique certifié
+                  Validation horodatée
                 </div>
               </div>
             </div>
@@ -441,6 +506,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
             <span className="text-xs text-slate-500 font-mono">
               {catalog.length} analyses configurées
             </span>
+          </div>
+          <div className="px-4 py-2 bg-blue-50/60 border-b border-blue-100 text-[11px] font-medium text-blue-800">
+            Le prix des packs (BPN, Métabolique, Pédiatrique) est calculé à partir des tarifs
+            des examens qu'ils contiennent : toute modification ci-dessous est répercutée
+            automatiquement.
           </div>
 
           <div className="overflow-x-auto">
@@ -522,8 +592,23 @@ export const AdminView: React.FC<AdminViewProps> = ({
       {/* TAB 3: EQUIPMENTS & AUTOMATES */}
       {activeTab === 'equipments' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {equipments.map((eq) => (
+          {equipments.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-400">
+                <Cpu className="h-5 w-5" />
+              </div>
+              <div className="text-sm font-bold text-slate-700">
+                Aucun automate enregistré
+              </div>
+              <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-slate-500">
+                Aucune donnée fictive n’est préchargée. Les automates et leur suivi
+                de synchronisation apparaîtront ici dès qu’ils seront déclarés par
+                le laboratoire.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {equipments.map((eq) => (
               <div
                 key={eq.id}
                 className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3"
@@ -563,12 +648,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   </div>
                   <div>
                     <span className="font-semibold text-slate-700">Dernière synchro :</span>{' '}
-                    {eq.lastSync || 'Aujourd’hui'}
+                    {eq.lastSync || '—'}
                   </div>
                 </div>
               </div>
             ))}
-          </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -586,7 +672,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   Sauvegarde & Restauration Locale
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Exportez l'intégralité de la base de données en format JSON cryptographique.
+                  Exportez l'intégralité de la base de données dans un fichier JSON local.
                 </p>
               </div>
             </div>

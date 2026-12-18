@@ -190,7 +190,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                       <td className="px-3 border-r border-[rgba(167,243,208,0.6)] bg-[rgba(236,253,245,0.4)] group-hover:bg-[rgba(236,253,245,0.7)] transition-colors text-[#475569] text-[11px]">
                         <div className="flex items-center gap-1.5">
                           <Stethoscope className="w-3.5 h-3.5 text-[#059669]" />
-                          <span className="font-medium truncate max-w-[120px]">{patient.prescripteur || 'Consultation Externe'}</span>
+                          <span className="font-medium truncate max-w-[120px]">{patient.prescripteur || '—'}</span>
                         </div>
                       </td>
 

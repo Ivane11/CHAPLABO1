@@ -49,7 +49,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
   const faqs = [
     { q: "ChapLab remplace-t-il un biologiste ?", a: "Non, ChapLab est un outil d'assistance et de gestion qui facilite le travail du biologiste, mais la validation finale reste sous sa responsabilité." },
-    { q: "Mes données sont-elles sécurisées ?", a: "Absolument. Toutes les données sont chiffrées de bout en bout et hébergées sur des serveurs sécurisés." },
+    { q: "Mes données sont-elles sécurisées ?", a: "L'application fonctionne en local-first : vos données restent dans le stockage local de votre navigateur et ne sont pas envoyées vers un serveur." },
     { q: "Puis-je l'utiliser sur mobile ?", a: "Non, l'application n'est pas responsive sur téléphone pour le moment. Elle est conçue pour être utilisée sur ordinateur." },
     { q: "Y a-t-il un abonnement payant ?", a: "Non, il n'y a aucun abonnement. Une fois que vous recevez le lien d'accès, l'utilisation de ChapLab est totalement gratuite." }
   ];
@@ -142,7 +142,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                     <div className="text-sm text-slate-500">{patientsCount} dossiers actifs</div>
                   </div>
                 </div>
-                <div className="text-[#059669] font-bold text-sm bg-[#E8F5EE] px-3 py-1 rounded-full">+12%</div>
+                <div className="text-[#059669] font-bold text-sm bg-[#E8F5EE] px-3 py-1 rounded-full">Local</div>
               </div>
               <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between">
                 <div className="flex items-center gap-4">
@@ -211,7 +211,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             </div>
             <h3 className="font-bold text-slate-900 text-lg mb-2">Validation Biologique</h3>
             <p className="text-[13px] text-slate-500 font-medium leading-relaxed">
-              Alertes sur valeurs critiques, signature électronique et visa du biologiste pour une conformité ISO 15189.
+              Alertes sur valeurs critiques, traçabilité des validations et visa du biologiste.
             </p>
           </div>
 

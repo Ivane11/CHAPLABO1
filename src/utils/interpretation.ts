@@ -1,4 +1,56 @@
-import { ExamParameter, Patient, ReferenceRange } from '../types';
+import {
+  ExamParameter,
+  Patient,
+  ReferenceRange,
+  ReferenceRangeRecord,
+} from '../types';
+import { selectReference } from '../engines/reference/selector';
+import { pickMostSpecificAgeReference } from './ageReferences';
+
+/**
+ * Référentiel validé chargé en mémoire pour l'interprétation synchrone.
+ *
+ * Compatibilité 2.5.0 : tant qu'aucune plage n'est approuvée pour un paramètre,
+ * le catalogue historique reste utilisé. Dès qu'au moins une plage approuvée
+ * existe pour ce paramètre, seules les plages approuvées sont applicables :
+ * un contexte non couvert devient « non interprété », jamais « normal ».
+ */
+const runtimeReferences = new Map<string, ReferenceRangeRecord[]>();
+/**
+ * Paramètres déjà entrés dans le référentiel gouverné : dès qu'une plage a
+ * été approuvée, révisée ou retirée, le catalogue 2.5.0 ne doit plus servir de
+ * repli silencieux pour ce paramètre.
+ */
+const governedParameters = new Set<string>();
+
+const runtimeKey = (examId: string, parameterId: string) =>
+  `${examId}::${parameterId}`;
+
+export function setRuntimeReferences(records: ReferenceRangeRecord[]): void {
+  runtimeReferences.clear();
+  governedParameters.clear();
+  for (const record of records) {
+    const key = runtimeKey(record.examId, record.parameterId);
+    if (record.status !== 'DRAFT' || record.version > 1) {
+      governedParameters.add(key);
+    }
+    if (record.status !== 'APPROVED' && record.status !== 'VERIFIED') continue;
+    const list = runtimeReferences.get(key) ?? [];
+    list.push(record);
+    runtimeReferences.set(key, list);
+  }
+}
+
+export function clearRuntimeReferences(): void {
+  runtimeReferences.clear();
+  governedParameters.clear();
+}
+
+export function getRuntimeReferenceCount(): number {
+  let count = 0;
+  for (const list of runtimeReferences.values()) count += list.length;
+  return count;
+}
 
 export function getEffectiveReference(
   param: ExamParameter,
@@ -39,19 +91,96 @@ export function getEffectiveReference(
     if (match) return match;
   }
 
+  const isPregnant = Boolean(patient.grossesse);
+  const isPostpartum = Boolean(patient.postPartum);
+  const trimester = patient.trimestre;
+
+  // Référentiel 3.0 validé. L'électrophorèse garde son interprétation
+  // spécifique par profil : ses « âges » encodent le profil, pas l'âge réel.
+  if (examId && !examId.includes('ELECTRO')) {
+    const key = runtimeKey(examId, param.id);
+    if (governedParameters.has(key)) {
+      const validated = runtimeReferences.get(key) ?? [];
+      const selection = selectReference(validated, {
+        age: patient.age,
+        sex: patient.sexe,
+        pregnant: isPregnant,
+        trimester,
+        postpartum: isPostpartum,
+        unit: param.unit,
+      });
+      if (!selection.reference) return undefined;
+      return {
+        min: selection.reference.min,
+        max: selection.reference.max,
+        expected: selection.reference.expected,
+        text: selection.reference.text,
+      };
+    }
+  }
+
+  const ageOk = (ar: { minAge?: number; maxAge?: number }) =>
+    (ar.minAge === undefined || patient.age >= ar.minAge) &&
+    (ar.maxAge === undefined || patient.age <= ar.maxAge);
+
   // 1. Priorité : ageReferences (le plus précis)
   if (param.ageReferences && param.ageReferences.length > 0) {
-    const match = param.ageReferences.find((ar) => {
-      const ageOk =
-        (ar.minAge === undefined || patient.age >= ar.minAge) &&
-        (ar.maxAge === undefined || patient.age <= ar.maxAge);
-      const sexOk = !ar.sex || ar.sex === patient.sexe;
-      return ageOk && sexOk;
-    });
+    // 1a. Grossesse : seules les références obstétricales sont applicables.
+    if (isPregnant) {
+      const pregnancyMatches = param.ageReferences.filter((ar) => {
+        if (ar.condition !== 'PREGNANCY') return false;
+        if (trimester !== undefined && ar.trimester !== undefined) {
+          return ar.trimester === trimester && ageOk(ar);
+        }
+        return ar.trimester === undefined && ageOk(ar);
+      });
+      const match = pickMostSpecificAgeReference(pregnancyMatches);
+      if (match) return match;
+      // Une référence générale explicitement autorisée pour la grossesse reste utilisable.
+      const allowed = pickMostSpecificAgeReference(
+        param.ageReferences.filter(
+          (ar) =>
+            ar.allowDuringPregnancy === true &&
+            ar.condition !== 'PREGNANCY' &&
+            ar.condition !== 'POSTPARTUM' &&
+            ageOk(ar) &&
+            (!ar.sex || ar.sex === patient.sexe)
+        )
+      );
+      if (allowed) return allowed;
+      // Aucune référence obstétricale : on n'applique pas la plage adulte.
+      return undefined;
+    }
+
+    // 1b. Post-partum : références dédiées uniquement.
+    if (isPostpartum) {
+      const match = pickMostSpecificAgeReference(
+        param.ageReferences.filter(
+          (ar) => ar.condition === 'POSTPARTUM' && ageOk(ar)
+        )
+      );
+      if (match) return match;
+      return undefined;
+    }
+
+    // 1c. Population générale : exclure explicitement les références obstétricales.
+    // En cas de chevauchement (0 an+ / 18 ans+), la plage la plus spécifique
+    // gagne : un adulte n'est pas interprété avec une norme pédiatrique.
+    const match = pickMostSpecificAgeReference(
+      param.ageReferences.filter((ar) => {
+        if (ar.condition === 'PREGNANCY' || ar.condition === 'POSTPARTUM') {
+          return false;
+        }
+        const sexOk = !ar.sex || ar.sex === patient.sexe;
+        return ageOk(ar) && sexOk;
+      })
+    );
     if (match) return match;
   }
 
-  // 2. Fallback : anciens champs
+  // 2. Fallback : anciens champs (jamais utilisés pendant une grossesse ou un post-partum)
+  if (isPregnant || isPostpartum) return undefined;
+
   const isChild = patient.age < 15;
   const isFemale = patient.sexe === 'F';
   if (isChild && param.childRef) return param.childRef;
@@ -61,6 +190,32 @@ export function getEffectiveReference(
 }
 
 export type ValueStatus = 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL' | 'UNDEFINED';
+
+/** Normalise une valeur qualitative : minuscules, sans accents, espaces réduits. */
+function normalizeQualitative(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+/**
+ * Transforme une référence qualitative en liste de valeurs autorisées.
+ * Exemples : « A, B, AB ou O » → [a, b, ab, o] ;
+ *            « Positif ou Négatif » → [positif, negatif] ;
+ *            « Négatif (< 1/80) » → [negatif].
+ */
+function parseExpectedValues(expected: string): string[] {
+  return expected
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(/\s*(?:,|\/|\bou\b|\bet\b)\s*/i)
+    .map(normalizeQualitative)
+    .filter(Boolean);
+}
 
 export function evaluateParameterValue(
   value: string | number | undefined,
@@ -73,59 +228,97 @@ export function evaluateParameterValue(
     return { status: 'UNDEFINED', label: 'Non dosé', color: 'text-slate-400' };
   }
 
-  // ═══ CAS SPÉCIAL : WIDAL & FELIX ═══
+  // ═══ CAS SPÉCIAL : WIDAL ═══
+  // Aucune conclusion diagnostique automatique avant intégration et validation
+  // des règles de lecture TO/TH. Le titre saisi reste affiché tel quel.
   if (param.id.startsWith('WIDAL_') || param.id.startsWith('FELIX_')) {
-    const s = String(value).toLowerCase();
-    if (s.includes('négatif') || s.includes('negatif') || s === '') {
-      return { status: 'NORMAL', label: 'NÉGATIF', color: 'bg-[#D1FAE5] text-[#065F46]' };
-    }
-    if (s.includes('douteux') || s.includes('1/80')) {
-      return { status: 'HIGH', label: 'DOUTEUX', color: 'bg-[#FEF3C7] text-[#92400E]' };
-    }
-    if (s.includes('1/160')) {
-      return { status: 'HIGH', label: 'POSITIF FAIBLE', color: 'bg-[#FED7AA] text-[#9A3412]' };
-    }
-    if (s.includes('1/320')) {
-      return { status: 'HIGH', label: 'POSITIF', color: 'bg-[#FECACA] text-[#991B1B]' };
-    }
-    if (s.includes('1/640')) {
-      return { status: 'CRITICAL', label: 'POSITIF FORT', color: 'bg-[#FECACA] text-[#7F1D1D]' };
-    }
-    if (s.includes('1/1280')) {
-      return { status: 'CRITICAL', label: 'TRÈS POSITIF', color: 'bg-[#FCA5A5] text-[#7F1D1D]' };
-    }
-    if (s.includes('1/2560')) {
-      return { status: 'CRITICAL', label: 'POSITIF MAJEUR', color: 'bg-[#FCA5A5] text-[#450A0A]' };
-    }
-    return { status: 'NORMAL', label: '', color: '' };
+    return {
+      status: 'UNDEFINED',
+      label: 'Non interprété',
+      color: 'bg-[#F1F5F9] text-[#475569]',
+    };
+  }
+
+  // ═══ CAS SPÉCIAL : PROFIL D'ÉLECTROPHORÈSE ═══
+  // Le profil est qualitatif : sa signification clinique est portée par
+  // interpretElectroHb, pas par une comparaison textuelle à « AA (Normal) ».
+  if (param.id === 'ELEC_PROFIL' && examId?.includes('ELECTRO')) {
+    const interp = interpretElectroHb(String(value), {
+      age: patient.age,
+      sexe: patient.sexe,
+    });
+    const statusMap: Record<string, ValueStatus> = {
+      NORMAL: 'NORMAL',
+      ATTENTION: 'HIGH',
+      ANORMAL: 'HIGH',
+      URGENT: 'CRITICAL',
+    };
+    return {
+      status: statusMap[interp.level] ?? 'UNDEFINED',
+      label: interp.profil,
+      color:
+        interp.level === 'NORMAL'
+          ? 'bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]/50'
+          : interp.level === 'URGENT'
+          ? 'bg-[#FEE2E2] text-[#B91C1C] border border-[#FCA5A5]/50'
+          : 'bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]/50',
+    };
   }
 
   // Text/Select type matching
   if (param.type === 'select' || param.type === 'text') {
-    const strVal = String(value).trim().toLowerCase();
-    const expected = param.reference?.expected?.toLowerCase();
+    const strVal = normalizeQualitative(String(value));
+    const expectedRaw = param.reference?.expected;
 
-    if (strVal === 'positif' || strVal === 'positive' || strVal === 'réactif') {
+    // Sans valeur attendue, aucune classification médicale n'est possible.
+    if (!expectedRaw) {
+      return {
+        status: 'UNDEFINED',
+        label: String(value),
+        color: 'text-slate-600',
+      };
+    }
+
+    const allowed = parseExpectedValues(expectedRaw);
+
+    // « Faible (Du) » est un phénotype RhD légitime, à confirmer, pas une
+    // anomalie critique.
+    if (param.id === 'GS_RH' && strVal.includes('faible')) {
+      return {
+        status: 'HIGH',
+        label: 'Faible (Du) — à confirmer',
+        color: 'bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]/50',
+      };
+    }
+
+    if (allowed.includes(strVal)) {
+      return { status: 'NORMAL', label: 'Normal', color: 'bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]/50' };
+    }
+    if (strVal === 'positif' || strVal === 'positive' || strVal === 'reactif') {
       return { status: 'HIGH', label: 'Positif', color: 'bg-[#FEE2E2] text-[#B91C1C] border border-[#FCA5A5]/50' };
     }
-    if (strVal === 'négatif' || strVal === 'négative' || strVal === 'non-réactif') {
+    if (strVal === 'negatif' || strVal === 'negative' || strVal === 'non-reactif') {
+      // Un négatif n'est normal que si la référence l'autorise. Pour un test
+      // dont le résultat attendu est positif, un négatif est un écart.
+      if (allowed.some((item) => item === 'positif' || item === 'reactif')) {
+        return { status: 'LOW', label: 'Négatif inattendu', color: 'bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]/50' };
+      }
       return { status: 'NORMAL', label: 'Négatif', color: 'bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]/50' };
     }
-    if (expected && strVal !== expected) {
-      return { status: 'CRITICAL', label: String(value), color: 'bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]/50' };
-    }
-    return { status: 'NORMAL', label: 'NORMAL', color: 'bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]/50' };
+    return { status: 'CRITICAL', label: String(value), color: 'bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]/50' };
   }
 
   // Number evaluation
   const num = typeof value === 'number' ? value : parseFloat(String(value).replace(',', '.'));
   if (isNaN(num)) {
-    return { status: 'NORMAL', label: String(value), color: 'bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]/50' };
+    // Valeur non numérique dans un champ numérique → non interprétable, jamais classée comme normale
+    return { status: 'UNDEFINED', label: String(value), color: 'text-slate-500' };
   }
 
   const ref = getEffectiveReference(param, patient, examId, values);
   if (!ref || (ref.min === undefined && ref.max === undefined)) {
-    return { status: 'NORMAL', label: String(value), color: 'bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]/50' };
+    // Pas de plage de référence définie → afficher la valeur sans statut médical
+    return { status: 'UNDEFINED', label: String(value), color: 'text-slate-600' };
   }
 
   const { min, max } = ref;
@@ -254,8 +447,10 @@ export function interpretHematologyNFS(
 
   if (items.length === 0) {
     return {
-      summary: 'Hémogramme dans les limites des valeurs de référence habituelles.',
-      items: ['Absence d’anomalie cytologique quantitative.'],
+      summary:
+        'Aucune anomalie détectée par les seuils de décision du laboratoire. ' +
+        'Interprétation à confirmer par le biologiste.',
+      items: ['Absence d’anomalie cytologique quantitative selon les seuils de décision.'],
       alertLevel: 'NOMINAL',
     };
   }
@@ -442,131 +637,16 @@ export interface WidalInterpretation {
   conseil?: string;
 }
 
+/**
+ * Interprétation Widal — volontairement désactivée.
+ *
+ * Les règles de lecture des six réactions (TO, TH, AO, AH, BO, BH) doivent être fournies et
+ * validées par le biologiste avant toute conclusion automatique. Tant que
+ * ce jeu de règles n'est pas intégré, aucune interprétation diagnostique
+ * n'est produite : la fonction retourne `null`.
+ */
 export function interpretWidal(
-  data: Record<string, any>
-): WidalInterpretation {
-  // Liste des paramètres Widal + Felix
-  const keys = [
-    'WIDAL_TO', 'WIDAL_TH',
-    'WIDAL_AO', 'WIDAL_AH',
-    'WIDAL_BO', 'WIDAL_BH',
-    'FELIX_OX19', 'FELIX_OX2', 'FELIX_OXK',
-  ];
-
-  // Convertir chaque valeur en titre numérique
-  const toTitre = (v: any): number => {
-    if (!v) return 0;
-    const s = String(v).toLowerCase();
-    if (s.includes('négatif') || s.includes('negatif')) return 0;
-    if (s.includes('douteux') || s.includes('1/80')) return 80;
-    if (s.includes('1/160')) return 160;
-    if (s.includes('1/320')) return 320;
-    if (s.includes('1/640')) return 640;
-    if (s.includes('1/1280')) return 1280;
-    if (s.includes('1/2560')) return 2560;
-    return 0;
-  };
-
-  const titres: Record<string, number> = {};
-  keys.forEach(k => { titres[k] = toTitre(data[k]); });
-
-  const maxTitre = Math.max(...Object.values(titres), 0);
-  const positifs = Object.entries(titres)
-    .filter(([_, v]) => v >= 160)
-    .map(([k, v]) => `${k.replace('WIDAL_','').replace('FELIX_','')}: 1/${v}`);
-
-  // ═══ CAS NÉGATIF ═══
-  if (maxTitre === 0) {
-    return {
-      level: 'NORMAL',
-      conclusion: '✅ WIDAL & FELIX : NÉGATIF',
-      details: 'Aucune agglutination détectée à toutes les dilutions. '
-             + 'Pas d\'infection à Salmonella ou Rickettsia.',
-      conseil: 'Aucun traitement spécifique nécessaire.',
-    };
-  }
-
-  // ═══ CAS DOUTEUX (1/80) ═══
-  if (maxTitre === 80) {
-    return {
-      level: 'ATTENTION',
-      conclusion: '🟡 WIDAL : DOUTEUX (titre limite 1/80)',
-      details: 'Titre à la limite de positivité (1/80). '
-             + 'Peut être un début d\'infection ou une réaction croisée.',
-      conseil: '⚠️ CONTRÔLE À 15 JOURS OBLIGATOIRE pour rechercher '
-             + 'une séroconversion (passage à un titre supérieur).',
-    };
-  }
-
-  // ═══ CAS POSITIF FAIBLE (1/160) ═══
-  if (maxTitre === 160) {
-    return {
-      level: 'ATTENTION',
-      conclusion: '🟠 WIDAL : POSITIF FAIBLE (1/160)',
-      details: `Anticorps anti-Salmonella détectés : ${positifs.join(' · ')}. `
-             + 'Seuil de positivité atteint. Infection débutante ou ancienne.',
-      conseil: 'Contrôle à 15 jours. Rechercher des signes cliniques '
-             + '(fièvre, troubles digestifs). Hémoculture recommandée.',
-    };
-  }
-
-  // ═══ CAS POSITIF (1/320) ═══
-  if (maxTitre === 320) {
-    return {
-      level: 'ANORMAL',
-      conclusion: '🔴 WIDAL : POSITIF (1/320)',
-      details: `Anticorps anti-Salmonella à titre significatif : `
-             + `${positifs.join(' · ')}.`,
-      conseil: '⚠️ FIÈVRE TYPHOÏDE PROBABLE. '
-             + 'Hémoculture à réaliser. '
-             + 'Antibiothérapie à discuter avec le clinicien.',
-    };
-  }
-
-  // ═══ CAS POSITIF FORT (1/640) ═══
-  if (maxTitre === 640) {
-    return {
-      level: 'ANORMAL',
-      conclusion: '🔴 WIDAL : POSITIF FORT (1/640)',
-      details: `Titres élevés : ${positifs.join(' · ')}. `
-             + 'Infection à Salmonella quasi certaine.',
-      conseil: '⚠️ FIÈVRE TYPHOÏDE OU PARATYPHOÏDE CONFIRMÉE '
-             + 'biologiquement. Antibiothérapie recommandée. '
-             + 'Déclaration obligatoire.',
-    };
-  }
-
-  // ═══ CAS TRÈS POSITIF (1/1280) ═══
-  if (maxTitre === 1280) {
-    return {
-      level: 'URGENT',
-      conclusion: '🚨 WIDAL : TRÈS POSITIF (1/1280)',
-      details: `Titres très élevés : ${positifs.join(' · ')}. `
-             + 'Infection active certaine.',
-      conseil: '🚨 URGENCE : Fièvre typhoïde active. '
-             + 'Hospitalisation à discuter. '
-             + 'Antibiothérapie IV. '
-             + 'Déclaration obligatoire à la santé publique.',
-    };
-  }
-
-  // ═══ CAS POSITIF MAJEUR (≥ 1/2560) ═══
-  if (maxTitre >= 2560) {
-    return {
-      level: 'URGENT',
-      conclusion: '🚨 WIDAL : POSITIF MAJEUR (≥ 1/2560)',
-      details: `Titres extrêmes : ${positifs.join(' · ')}. `
-             + 'Infection sévère ou septicémie.',
-      conseil: '🚨 URGENCE ABSOLUE : Typhoïde sévère ou septicémie. '
-             + 'Hospitalisation IMMÉDIATE. '
-             + 'Antibiothérapie IV + réanimation si besoin. '
-             + 'Hémocultures répétées. Déclaration obligatoire.',
-    };
-  }
-
-  return {
-    level: 'NORMAL',
-    conclusion: 'Sérologie Widal & Felix non interprétable',
-    details: 'Données incomplètes.',
-  };
+  _data: Record<string, any>
+): WidalInterpretation | null {
+  return null;
 }

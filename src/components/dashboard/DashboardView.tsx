@@ -46,9 +46,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [activeTab, setActiveTab] = useState<'Overview' | 'Hematology' | 'Biochemistry' | 'Automates' | 'Quality'>(
     'Overview'
   );
-  const [selectedPeriod, setSelectedPeriod] = useState('1-30 Sep 2026');
+
+  // Période courante calculée dynamiquement — jamais hardcodée
+  const currentPeriod = React.useMemo(() => {
+    const now = new Date();
+    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    const monthName = now.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+    const label = `${firstDay.getDate()}-${lastDay.getDate()} ${monthName.charAt(0).toUpperCase() + monthName.slice(1)}`;
+    return label;
+  }, []);
+
+  const [selectedPeriod, setSelectedPeriod] = useState(currentPeriod);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-  const [selectedComparison, setSelectedComparison] = useState('vs Août 2026');
   const [selectedAutomate, setSelectedAutomate] = useState('Tous les automates');
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -197,7 +207,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             Tableau de Bord Biologique
           </h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Septembre 2026 · Plateau Technique Central · Conformité ISO 15189
+            {currentPeriod} &middot; Données en temps réel
           </p>
         </div>
 
@@ -246,7 +256,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             {p.nom} {p.prenom}
                           </div>
                           <div className="text-[10px] text-slate-400 font-mono">
-                            {p.id} · {p.age} ans · {p.prescripteur || 'Externe'}
+                            {p.id} · {p.age} ans · {p.prescripteur || '—'}
                           </div>
                         </div>
                         <span className="text-[10px] text-[#5B46F6] font-bold">
@@ -550,7 +560,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 Automates & Cadence Analytique
               </h3>
               <p className="text-[13px] text-slate-500 mt-1">
-                Taux de disponibilité opérationnelle · Sep 2026
+                Utilisation par automate · {currentPeriod}
               </p>
             </div>
 
@@ -633,12 +643,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          {/* Conseil d'optimisation prédictif */}
+          {/* Indicateur basé sur les données réelles */}
           <div className="pt-4 mt-6 border-t border-slate-200/60 flex items-center gap-2 text-[12px] text-slate-600">
-            <div className="w-6 h-6 rounded-full bg-[#FEF3C7] flex items-center justify-center text-[#B45309] shrink-0">
-              <Sparkles className="w-3.5 h-3.5" />
+            <div className="w-6 h-6 rounded-full bg-[#F0FDF4] flex items-center justify-center text-[#16A34A] shrink-0">
+              <Activity className="w-3.5 h-3.5" />
             </div>
-            <span>Calibration <span className="font-bold">Selectra ProM</span> effectuée à 07:30 · Réactifs conformes</span>
+            {totalDossiers > 0 ? (
+              <span>
+                <span className="font-bold">{totalDossiers}</span> dossier{totalDossiers > 1 ? 's' : ''} enregistré{totalDossiers > 1 ? 's' : ''} · 
+                Dernier : <span className="font-bold">
+                  {dossiers.slice().sort((a, b) => b.date.localeCompare(a.date))[0]?.date || '—'}
+                </span>
+              </span>
+            ) : (
+              <span className="text-slate-400 italic">Aucun dossier enregistré pour le moment.</span>
+            )}
           </div>
         </div>
       </div>
@@ -758,7 +777,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
               <div>
                 <div className="text-[11px] font-bold text-[#A66708] truncate">Validation</div>
-                <div className="text-[9px] text-slate-400 truncate">{stepValidation} certifiés</div>
+                <div className="text-[9px] text-slate-400 truncate">{stepValidation} validés</div>
               </div>
               <div>
                 <div className="text-[11px] font-bold text-[#1F7A37] truncate">Remis</div>
